@@ -1,6 +1,7 @@
 const SB=supabase.createClient('https://fnnltawehkulunwiliio.supabase.co','sb_publishable_5UVI9y_DGOcBIPUh9UHZ3g_UpGe-u9G');
 const $=(s,r=document)=>r.querySelector(s);const app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let srvs=[],sch=[],roles=[],smem=[],mroles=[],srv=null;
 let me=null,chats=[],cur=null,msgs=[],reacts={},profs={},reply=null,editing=null,ch=null,q='';
 const EMOJI=['👍','❤️','😂','😮','😢','🙏'];
 const toast=t=>{const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)};
@@ -13,7 +14,7 @@ async function boot(){
   const {data:{session}}=await SB.auth.getSession();
   if(!session)return authView();
   me=session.user;const {data}=await SB.from('profiles').select('*').eq('id',me.id).single();me.p=data;profs[me.id]=data;
-  shell();await loadChats();subscribe();purge();
+  shell();await loadChats();await loadServers();subscribe();purge();
   SB.auth.onAuthStateChange((e)=>{if(e==='SIGNED_OUT')location.reload()});
   setInterval(()=>SB.from('profiles').update({last_seen:new Date().toISOString()}).eq('id',me.id),60000);
 }
@@ -35,14 +36,15 @@ function authView(mode='in'){
 }
 function shell(){
   app.innerHTML=`<div class="side"><div class="top"><h2>Telecord</h2><button class="ic" id="bn" title="جديد">＋</button><button class="ic" id="bm" title="حسابي">☰</button></div>
-  <div style="padding:8px 12px"><input id="sq" placeholder="بحث..."></div><div class="list" id="cl"></div></div>
+  <div id="sv" style="display:flex;gap:8px;padding:8px 12px 0;overflow:auto"></div><div style="padding:8px 12px"><input id="sq" placeholder="بحث..."></div><div class="list" id="cl"></div></div>
   <div class="main" id="mn"><div class="empty">اختار محادثة أو ابدأ واحدة جديدة 💬</div></div>`;
   $('#bn').onclick=newSheet;$('#bm').onclick=meSheet;$('#sq').oninput=e=>{q=e.target.value.toLowerCase();drawList()};
 }
 async function loadChats(){const {data,error}=await SB.rpc('chat_list');if(error)return toast(errAr(error));chats=data||[];drawList()}
-const cname=c=>c.chat_type==='dm'?(c.other_name||c.other_username):c.chat_title;
-function drawList(){const l=$('#cl');if(!l)return;
-  const arr=chats.filter(c=>!q||(cname(c)||'').toLowerCase().includes(q)).sort((a,b)=>new Date(b.last_at||0)-new Date(a.last_at||0));
+const cname=c=>c.chat_type==='dm'?(c.other_name||c.other_username):c.chat_type==='text'?'# '+c.chat_title:c.chat_title;
+function drawList(){const l=$('#cl');if(!l)return;drawSrv();
+  if(srv)return drawChannels(l);
+  const arr=chats.filter(c=>c.chat_type!=='text').filter(c=>!q||(cname(c)||'').toLowerCase().includes(q)).sort((a,b)=>new Date(b.last_at||0)-new Date(a.last_at||0));
   l.innerHTML=arr.length?arr.map(c=>`<div class="row ${cur&&cur.chat_id===c.chat_id?'on':''}" data-id="${c.chat_id}">${av(cname(c),c.chat_type==='dm'?c.other_avatar:c.chat_avatar)}
   <div class="col"><div class="nm"><span>${c.chat_type==='channel'?'📢 ':c.chat_type==='group'?'👥 ':''}${esc(cname(c))}</span><span class="sub">${c.last_at?tm(c.last_at):''}</span></div>
   <div class="nm"><span class="sub">${c.last_deleted?'رسالة محذوفة':esc(previewOf(c))}</span>${c.unread>0&&!c.muted?`<span class="bd">${c.unread}</span>`:''}</div></div></div>`).join(''):'<div class="empty" style="padding:30px">مفيش محادثات لسه. دوس ＋</div>';
@@ -51,10 +53,10 @@ const previewOf=c=>c.last_kind==='image'?'🖼 صورة':c.last_kind==='voice'?'
 async function openChat(id){cur=chats.find(c=>c.chat_id===id);if(!cur)return;reply=null;editing=null;app.classList.add('chat');
   $('#mn').innerHTML=`<div class="top"><button class="ic" id="bk">➜</button>${av(cname(cur),cur.chat_type==='dm'?cur.other_avatar:cur.chat_avatar)}<h2 id="ct" style="cursor:pointer">${esc(cname(cur))}<div class="sub" id="cs"></div></h2><button class="ic" id="bs">🔍</button></div>
   <div id="pin"></div><div class="msgs" id="ms"></div><div id="rb"></div><div id="cp"></div>`;
-  $('#bk').onclick=()=>{app.classList.remove('chat');cur=null;drawList()};$('#ct').onclick=infoSheet;
+  $('#bk').onclick=()=>{app.classList.remove('chat');cur=null;drawList()};$('#ct').onclick=cur.chat_type==='text'?()=>srvSheet(sch.find(x=>x.id===cur.chat_id)?.server_id):infoSheet;
   $('#bs').onclick=()=>{const t=prompt('دوّر في الرسايل:');if(t!==null){msgs_filter=t.toLowerCase();drawMsgs()}};msgs_filter='';
-  const canPost=cur.chat_type!=='channel'||['owner','admin'].includes(cur.my_role);
-  $('#cs').textContent=cur.chat_type==='dm'?('@'+cur.other_username):(cur.member_count+' عضو');
+  const canPost=cur.chat_type==='text'?canPostText(cur.chat_id):(cur.chat_type!=='channel'||['owner','admin'].includes(cur.my_role));
+  $('#cs').textContent=cur.chat_type==='dm'?('@'+cur.other_username):cur.chat_type==='text'?('# '+(srvs.find(x=>x.id===sch.find(y=>y.id===cur.chat_id)?.server_id)?.name||'')):(cur.member_count+' عضو');
   $('#cp').innerHTML=canPost?`<div class="comp"><button class="ic" id="at">📎</button><textarea id="tx" placeholder="اكتب رسالة..." rows="1"></textarea><button class="ic" id="mic">🎤</button><button class="btn sm" id="sd">إرسال</button></div><input type="file" id="fl" hidden>`:`<div class="bar" style="justify-content:center">القناة دي للمشرفين بس</div>`;
   if(canPost){$('#sd').onclick=send;$('#tx').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&innerWidth>760){e.preventDefault();send()}};
     $('#at').onclick=()=>$('#fl').click();$('#fl').onchange=e=>{if(e.target.files[0])upload(e.target.files[0])};$('#mic').onclick=rec}
@@ -127,14 +129,17 @@ function subscribe(){ch=SB.channel('rt').on('postgres_changes',{event:'*',schema
     if(p.eventType==='INSERT'){if(!(reacts[r.message_id]||[]).some(x=>x.user_id===r.user_id&&x.emoji===r.emoji))addR(r)}
     else if(p.eventType==='DELETE'){for(const k in reacts)reacts[k]=reacts[k].filter(x=>!(x.message_id===o.message_id&&x.user_id===o.user_id&&x.emoji===o.emoji))}
     drawMsgs(false)})
-  .on('postgres_changes',{event:'*',schema:'public',table:'chat_members'},()=>loadChats()).subscribe()}
+  .on('postgres_changes',{event:'*',schema:'public',table:'chat_members'},()=>{loadChats();loadServers()}).on('postgres_changes',{event:'*',schema:'public',table:'server_members'},()=>loadServers()).on('postgres_changes',{event:'*',schema:'public',table:'member_roles'},()=>loadServers()).on('postgres_changes',{event:'*',schema:'public',table:'roles'},()=>loadServers()).subscribe()}
 function sheet(html,on){const d=document.createElement('div');d.className='modal';d.innerHTML=`<div class="sheet">${html}</div>`;d.onclick=e=>{if(e.target===d)d.remove()};document.body.appendChild(d);on&&on(d,$('.sheet',d));return d}
-function newSheet(){sheet(`<h3>جديد</h3><div class="tabs"><button class="on" data-t="dm">رسالة</button><button data-t="group">جروب</button><button data-t="channel">قناة</button><button data-t="join">انضمام</button></div><div id="nb"></div>`,(d,s)=>{
+function newSheet(){sheet(`<h3>جديد</h3><div class="tabs"><button class="on" data-t="dm">رسالة</button><button data-t="group">جروب</button><button data-t="channel">قناة</button><button data-t="join">انضمام</button><button data-t="server">سيرفر</button></div><div id="nb"></div>`,(d,s)=>{
   const tabs=s.querySelectorAll('.tabs button');const show=t=>{tabs.forEach(b=>b.classList.toggle('on',b.dataset.t===t));const nb=$('#nb',s);
     if(t==='dm'){nb.innerHTML=`<input id="u" placeholder="اسم المستخدم" autocapitalize="none"><div id="res"></div>`;$('#u',s).oninput=async e=>{const v=e.target.value.trim().toLowerCase().replace(/^@/,'');if(v.length<2){$('#res',s).innerHTML='';return}
       const {data}=await SB.from('profiles').select('*').ilike('username',v+'%').neq('id',me.id).limit(8);$('#res',s).innerHTML=(data||[]).map(p=>`<div class="row" data-id="${p.id}">${av(p.display_name,p.avatar_url)}<div class="col"><div class="nm">${esc(p.display_name)}</div><div class="sub">@${esc(p.username)}</div></div></div>`).join('')||'<div class="sub">مفيش نتيجة</div>';
       s.querySelectorAll('#res .row').forEach(r=>r.onclick=async()=>{const {data:id,error}=await SB.rpc('start_dm',{other:r.dataset.id});if(error)return toast(errAr(error));d.remove();await loadChats();openChat(id)})}}
+    else if(t==='server'){nb.innerHTML=`<input id="sn" placeholder="اسم السيرفر"><button class="btn" id="ms" style="margin-top:8px">إنشاء سيرفر</button><div class="sub">للانضمام لسيرفر موجود استخدم تبويب انضمام وحط الكود</div>`;
+      $('#ms',s).onclick=async()=>{const n=$('#sn',s).value.trim();if(!n)return toast('اكتب اسم');const {data:id,error}=await SB.rpc('create_server',{p_name:n});if(error)return toast(errAr(error));d.remove();await loadServers();await loadChats();srv=id;drawList()}}
     else if(t==='join'){nb.innerHTML=`<input id="c" placeholder="كود الدعوة أو @هاندل" autocapitalize="none"><button class="btn" id="j">انضم</button>`;$('#j',s).onclick=async()=>{let v=$('#c',s).value.trim().replace(/^@/,'').toLowerCase();
+      const {data:sc}=await SB.rpc('server_by_code',{p_code:v});if(sc&&sc[0]){const {error}=await SB.rpc('join_server',{p_code:v});if(error)return toast(errAr(error));d.remove();await loadServers();await loadChats();srv=sc[0].id;drawList();return toast('دخلت السيرفر')}
       let cid=null;const {data:byc}=await SB.rpc('chat_by_code',{p_code:v});if(byc&&byc[0])cid=byc[0].id;
       if(!cid){const {data:h}=await SB.from('chats').select('id').eq('handle',v).maybeSingle();cid=h&&h.id}
       if(!cid)return toast('مش لاقي حاجة بالكود ده');const {error}=await SB.rpc('join_chat',{p_chat:cid,p_code:v});if(error)return toast(errAr(error));d.remove();await loadChats();openChat(cid)}}
@@ -165,5 +170,62 @@ function meSheet(){const p=me.p;sheet(`<h3>حسابي</h3><div style="text-align
 function fwd(m){const list=chats.map(c=>`<div class="row" data-id="${c.chat_id}">${av(cname(c))}<div class="col nm">${esc(cname(c))}</div></div>`).join('');
   sheet(`<h3>حوّل إلى</h3>${list}`,(d,s)=>s.querySelectorAll('.row').forEach(r=>r.onclick=async()=>{const t=chats.find(c=>c.chat_id===r.dataset.id);
     const {error}=await SB.from('messages').insert({chat_id:t.chat_id,sender_id:me.id,body:m.body||'',kind:m.kind==='text'?'text':'text',forwarded_from:profs[m.sender_id]?.display_name||'?'});error?toast(errAr(error)):(toast('اتحولت'),d.remove())}))}
+
+const PERMS={admin:'مشرف كامل',manage_channels:'إدارة القنوات',manage_roles:'إدارة الرتب',kick:'طرد أعضاء',manage_messages:'مسح وتثبيت رسايل',send:'إرسال رسايل',invite:'دعوة'};
+async function loadServers(){const {data:S}=await SB.from('servers').select('*');srvs=S||[];if(!srvs.length){sch=[];roles=[];smem=[];mroles=[];if(srv)srv=null;return drawList()}
+  const ids=srvs.map(x=>x.id);
+  const [a,b,c,d]=await Promise.all([SB.from('chats').select('id,server_id,title,category,is_private,post_perm').in('server_id',ids),SB.from('roles').select('*').in('server_id',ids),SB.from('server_members').select('*').in('server_id',ids),SB.from('member_roles').select('*').in('server_id',ids)]);
+  sch=a.data||[];roles=b.data||[];smem=c.data||[];mroles=d.data||[];await need(smem.map(x=>x.user_id));
+  if(srv&&!srvs.find(x=>x.id===srv))srv=null;drawList();
+  if(cur&&cur.chat_type==='text'&&!$('#tx')&&canPostText(cur.chat_id))openChat(cur.chat_id)}
+function myPerm(sid,p){const sv=srvs.find(x=>x.id===sid);if(!sv)return false;if(sv.owner_id===me.id)return true;
+  const my=[...roles.filter(r=>r.server_id===sid&&r.is_default),...roles.filter(r=>mroles.some(m=>m.user_id===me.id&&m.role_id===r.id))];return my.some(r=>r.perms.includes('admin')||r.perms.includes(p))}
+function canPostText(cid){const c=sch.find(x=>x.id===cid);if(!c)return false;return myPerm(c.server_id,'send')&&(c.post_perm==='everyone'||myPerm(c.server_id,'manage_messages'))}
+function drawSrv(){const b=$('#sv');if(!b)return;const chip=(id,t)=>`<button data-s="${id}" style="flex:none;min-width:42px;height:42px;padding:0 12px;border-radius:14px;background:${(srv||'')===id?'linear-gradient(135deg,#5b6cff,#8b5cf6)':'#1f2440'};font-weight:700">${esc(t)}</button>`;
+  b.innerHTML=chip('','💬')+srvs.map(x=>chip(x.id,x.name.charAt(0).toUpperCase()+(x.name.length>1?x.name.charAt(1):''))).join('');
+  b.querySelectorAll('button').forEach(x=>x.onclick=()=>{srv=x.dataset.s||null;drawList()})}
+function drawChannels(l){const sv=srvs.find(x=>x.id===srv);if(!sv){srv=null;return drawList()}
+  const list=sch.filter(c=>c.server_id===srv&&(!q||c.title.includes(q)));const cats=[...new Set(list.map(c=>c.category))];
+  l.innerHTML=`<div class="row" id="sh"><div class="col"><div class="nm"><span>${esc(sv.name)}</span><span>⚙</span></div><div class="sub">${smem.filter(m=>m.server_id===srv).length} عضو</div></div></div>`+
+  cats.map(cat=>`<div class="sub" style="padding:10px 14px 2px">${esc(cat||'قنوات')}</div>`+list.filter(c=>c.category===cat).map(c=>{const ci=chats.find(x=>x.chat_id===c.id)||{};
+   return `<div class="row ${cur&&cur.chat_id===c.id?'on':''}" data-id="${c.id}" style="padding:8px 14px"><div class="col"><div class="nm"><span>${c.is_private?'🔒':'#'} ${esc(c.title)}${c.post_perm==='admin'?' 📢':''}</span>${ci.unread>0&&!ci.muted?`<span class="bd">${ci.unread}</span>`:''}</div></div></div>`}).join('')).join('');
+  $('#sh').onclick=()=>srvSheet(srv);l.querySelectorAll('.row[data-id]').forEach(r=>r.onclick=()=>openChat(r.dataset.id))}
+function srvSheet(sid){if(!sid)return;const sv=srvs.find(x=>x.id===sid);if(!sv)return;const own=sv.owner_id===me.id;const P=p=>myPerm(sid,p);
+  const rl=roles.filter(r=>r.server_id===sid),ms=smem.filter(m=>m.server_id===sid);
+  sheet(`<h3>${esc(sv.name)}</h3><div>كود الدعوة: <b>${esc(sv.invite_code)}</b></div>
+  ${P('admin')?`<div style="display:flex;gap:6px"><input id="rn" value="${esc(sv.name)}"><button class="btn sm" id="rb2">تغيير الاسم</button></div>`:''}
+  ${P('manage_channels')?`<h3>قناة جديدة</h3><input id="cn" placeholder="اسم القناة"><input id="cc" placeholder="القسم (اختياري)"><label><input type="checkbox" id="cp2" style="width:auto"> خاصة (برتب معينة)</label><label><input type="checkbox" id="ca" style="width:auto"> المشرفين بس يكتبوا</label><button class="btn" id="cb">إضافة قناة</button>
+  <h3>القنوات</h3>${sch.filter(c=>c.server_id===sid).map(c=>`<div class="row" style="padding:4px 0"><div class="col">${c.is_private?'🔒':'#'} ${esc(c.title)}</div>${c.is_private?`<button class="ghost" data-cr="${c.id}">الرتب</button>`:''}<button class="ghost" data-dc="${c.id}">حذف</button></div>`).join('')}`:''}
+  <h3>الرتب</h3>${rl.map(r=>`<div class="row" style="padding:4px 0"><div class="col"><span style="color:${esc(r.color)}">●</span> ${esc(r.name)} <span class="sub">${r.perms.map(p=>PERMS[p]).join('، ')}</span></div>${P('manage_roles')?`<button class="ghost" data-er="${r.id}">تعديل</button>${r.is_default?'':`<button class="ghost" data-dr="${r.id}">حذف</button>`}`:''}</div>`).join('')}
+  ${P('manage_roles')?'<button class="btn" id="nr">رتبة جديدة</button>':''}
+  <h3>الأعضاء</h3>${ms.map(m=>{const p=profs[m.user_id]||{};const mine=mroles.filter(x=>x.user_id===m.user_id).map(x=>rl.find(r=>r.id===x.role_id)).filter(Boolean);
+   return `<div class="row" style="padding:6px 0">${av(p.display_name,p.avatar_url)}<div class="col"><div class="nm">${esc(p.display_name)} ${m.user_id===sv.owner_id?'👑':''}</div><div class="sub">${mine.map(r=>esc(r.name)).join('، ')||'@'+esc(p.username)}</div></div>
+   ${P('manage_roles')&&m.user_id!==sv.owner_id?`<button class="ghost" data-ar="${m.user_id}">رتب</button>`:''}${P('kick')&&m.user_id!==sv.owner_id&&m.user_id!==me.id?`<button class="ghost" data-k="${m.user_id}">طرد</button>`:''}</div>`}).join('')}
+  ${own?'<button class="ghost" id="ds" style="color:#f88">حذف السيرفر</button>':'<button class="ghost" id="ls">غادر السيرفر</button>'}`,(d,s)=>{
+   const E=async(p,msg)=>{const {error}=await p;if(error)return toast(errAr(error));await loadServers();d.remove();if(msg!==false)srvSheet(sid)};
+   const g=i=>$(i,s);
+   if(g('#rb2'))g('#rb2').onclick=()=>E(SB.rpc('rename_server',{p_server:sid,p_name:g('#rn').value}));
+   if(g('#cb'))g('#cb').onclick=()=>{const n=g('#cn').value.trim();if(!n)return toast('اكتب اسم');E(SB.rpc('create_server_channel',{p_server:sid,p_name:n,p_category:g('#cc').value,p_private:g('#cp2').checked,p_admin_only:g('#ca').checked}))};
+   s.querySelectorAll('[data-dc]').forEach(b=>b.onclick=()=>confirm('تمسح القناة بكل رسايلها؟')&&E(SB.rpc('delete_server_channel',{p_chat:b.dataset.dc})));
+   s.querySelectorAll('[data-cr]').forEach(b=>b.onclick=()=>{d.remove();chanRoles(sid,b.dataset.cr)});
+   s.querySelectorAll('[data-dr]').forEach(b=>b.onclick=()=>confirm('تمسح الرتبة؟')&&E(SB.rpc('delete_role',{p_server:sid,p_role:b.dataset.dr})));
+   s.querySelectorAll('[data-er]').forEach(b=>b.onclick=()=>{d.remove();roleEdit(sid,b.dataset.er)});
+   if(g('#nr'))g('#nr').onclick=()=>{d.remove();roleEdit(sid,null)};
+   s.querySelectorAll('[data-ar]').forEach(b=>b.onclick=()=>{d.remove();assignSheet(sid,b.dataset.ar)});
+   s.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>confirm('تطرده؟')&&E(SB.rpc('kick_server_member',{p_server:sid,p_user:b.dataset.k})));
+   if(g('#ds'))g('#ds').onclick=()=>{if(confirm('حذف نهائي للسيرفر وكل قنواته؟')){srv=null;cur=null;app.classList.remove('chat');E(SB.rpc('delete_server',{p_server:sid}),false)}};
+   if(g('#ls'))g('#ls').onclick=()=>{if(confirm('تغادر؟')){srv=null;cur=null;app.classList.remove('chat');E(SB.rpc('leave_server',{p_server:sid}),false).then(()=>loadChats())}}})}
+function roleEdit(sid,rid){const r=rid?roles.find(x=>x.id===rid):{name:'',color:'#5b6cff',perms:['send'],is_default:false};
+  sheet(`<h3>${rid?'تعديل رتبة':'رتبة جديدة'}</h3>${r.is_default?'':`<input id="n" placeholder="الاسم" value="${esc(r.name)}">`}<input id="c" type="color" value="${esc(r.color)}" style="height:44px">
+  ${Object.entries(PERMS).map(([k,v])=>`<label><input type="checkbox" data-p="${k}" style="width:auto" ${r.perms.includes(k)?'checked':''}> ${v}</label>`).join('')}<button class="btn" id="sv2">حفظ</button>`,(d,s)=>{
+   $('#sv2',s).onclick=async()=>{const nm=r.is_default?r.name:$('#n',s).value.trim();if(!nm)return toast('اكتب اسم');const perms=[...s.querySelectorAll('[data-p]')].filter(x=>x.checked).map(x=>x.dataset.p);
+    const {error}=await SB.rpc('save_role',{p_server:sid,p_role:rid,p_name:nm,p_color:$('#c',s).value,p_perms:perms});if(error)return toast(errAr(error));await loadServers();d.remove();srvSheet(sid)}})}
+function assignSheet(sid,uid){const rl=roles.filter(r=>r.server_id===sid&&!r.is_default);
+  sheet(`<h3>رتب ${esc(profs[uid]?.display_name||'')}</h3>${rl.map(r=>`<label><input type="checkbox" data-r="${r.id}" style="width:auto" ${mroles.some(m=>m.user_id===uid&&m.role_id===r.id)?'checked':''}> <span style="color:${esc(r.color)}">●</span> ${esc(r.name)}</label>`).join('')||'<div class="sub">مفيش رتب</div>'}`,(d,s)=>
+   s.querySelectorAll('[data-r]').forEach(x=>x.onchange=async()=>{const {error}=await SB.rpc('assign_role',{p_server:sid,p_user:uid,p_role:x.dataset.r,p_on:x.checked});if(error){toast(errAr(error));x.checked=!x.checked}else loadServers()}))}
+function chanRoles(sid,cid){const rl=roles.filter(r=>r.server_id===sid&&!r.is_default);
+  sheet(`<h3>مين يشوف القناة</h3><div class="sub">المشرفين والمالك دايمًا بيشوفوها</div>${rl.map(r=>`<label><input type="checkbox" data-r="${r.id}" style="width:auto"> ${esc(r.name)}</label>`).join('')}<button class="btn" id="ok">حفظ</button>`,async(d,s)=>{
+   const {data}=await SB.from('channel_roles').select('role_id').eq('chat_id',cid);const have=(data||[]).map(x=>x.role_id);s.querySelectorAll('[data-r]').forEach(x=>x.checked=have.includes(x.dataset.r));
+   $('#ok',s).onclick=async()=>{const ids=[...s.querySelectorAll('[data-r]')].filter(x=>x.checked).map(x=>x.dataset.r);const {error}=await SB.rpc('set_channel_roles',{p_chat:cid,p_private:true,p_roles:ids});if(error)return toast(errAr(error));await loadServers();d.remove()}})}
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 boot();
