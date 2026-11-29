@@ -62,6 +62,14 @@ input:focus,textarea:focus{box-shadow:0 0 0 2px var(--a)}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#111214;padding:10px 18px;border-radius:8px;z-index:20}
 audio{max-width:100%}
 html[dir=ltr] .modal,html[dir=ltr] .menu,html[dir=ltr] .auth{direction:ltr}
+.tabs button{white-space:nowrap;padding:7px 3px;font-size:12.5px;min-width:0}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:4px 8px 8px;scrollbar-width:none}.chips button{flex:none;padding:5px 12px;border-radius:14px;background:var(--in);font-size:13px;white-space:nowrap}.chips .on{background:var(--a)}
+.poll{display:flex;flex-direction:column;gap:6px;min-width:220px;max-width:340px}.pv{position:relative;display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:8px;background:#1e1f22;overflow:hidden;text-align:start;width:100%}
+.pv i{position:absolute;inset:0 auto 0 0;background:#5865f244;pointer-events:none}.pv.on{outline:2px solid var(--a)}.pv span,.pv em{position:relative;font-style:normal}
+html[dir=rtl] .pv i{inset:0 0 0 auto}
+.stk{font-size:64px;line-height:1.15}.stkg{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;max-height:50vh;overflow:auto}.stkg button{font-size:30px;padding:6px;border-radius:8px;background:var(--in)}
+#vcbar{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px;background:#1e1f22;border:1px solid #23a559;border-radius:24px;padding:6px 10px;box-shadow:0 4px 16px #0008;max-width:96vw;font-size:13px}
+#vcbar .vp{display:flex;gap:2px}#vcbar .vp .av{width:24px;height:24px;font-size:11px}
 </style></head><body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="app.js"></script></body></html>
