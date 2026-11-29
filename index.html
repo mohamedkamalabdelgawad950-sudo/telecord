@@ -154,6 +154,31 @@ html[dir=ltr] .sbody{direction:ltr}
 .sxm{display:none!important}@media(max-width:759px){.sxm{display:flex!important}}
 .vrow .vpp{display:flex;flex-direction:column;gap:3px;margin:4px 0 2px 16px}.vpr{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--m)}.vpr .av{width:20px;height:20px;font-size:10px}
 html,body{overscroll-behavior-x:none}
+
+/* build 10: navigation + icons */
+.gi{width:1.15em;height:1.15em;vertical-align:-.22em;display:inline-block;fill:currentColor}
+.gw{display:contents}
+.ic .gi{width:21px;height:21px;vertical-align:middle}
+#rail .si .gi{width:26px;height:26px}
+.row .nm.unr{color:#fff;font-weight:700}.row .nm.unr+.sub{color:#dbdee1}
+.row .avw .av{width:40px;height:40px}.row .dot{border-color:var(--side)}
+.side{border-top-left-radius:16px}
+#rail{background:var(--rail)}
+#set .ico .gi{width:20px;height:20px}
+.comp{align-items:flex-end;gap:8px;padding:0 12px 14px}
+.comp .ic.plus{width:40px;height:40px;border-radius:50%;background:#383a40;color:#b5bac1;flex:none}
+.comp .box{border-radius:22px;padding:0 6px 0 10px}
+.b .rp{border-left:2px solid #6d6f78;border-top-left-radius:6px;padding-left:8px}
+.b .av,.b .who{cursor:pointer}
+#srch{position:fixed;inset:0;z-index:25;background:var(--bg);display:flex;flex-direction:column;direction:rtl}html[dir=ltr] #srch{direction:ltr}
+#srch .sbar input{flex:1;background:var(--in);border-radius:20px}
+#srch .sbody{max-width:none;padding:8px 12px;gap:0}
+.modal.pcm{align-items:end;place-items:end center}.modal.pcm .sheet{width:min(520px,100%);border-radius:16px 16px 0 0;padding:0 16px 22px;gap:8px}
+.pcb{height:90px;margin:0 -16px;background:linear-gradient(135deg,#5865f2,#eb459e);border-radius:16px 16px 0 0}
+.pca{margin-top:-40px;position:relative;width:80px}.pca .av{width:80px;height:80px;font-size:30px;border:6px solid var(--bg)}.pca .dot{width:20px;height:20px;border-width:4px;border-color:var(--bg);right:0;bottom:0}
+.pcn{font-size:22px;font-weight:700}
+#vcbar .gi{width:18px;height:18px}
+#srch .sbar .ic .gi{transform:scaleX(-1)}html[dir=ltr] #srch .sbar .ic .gi{transform:none}
 </style></head><body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="app.js"></script></body></html>
