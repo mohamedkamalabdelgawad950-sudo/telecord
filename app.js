@@ -65,15 +65,15 @@ function authView(mode='in'){
 }
 function shell(){
   app.innerHTML=`<div id="rail"></div><div class="side"><div class="top"><h2 id="sht">Telecord</h2><button class="ic" id="bn" title="جديد">＋</button><button class="ic" id="bm" title="حسابي">⚙</button></div>
-  <div style="padding:8px"><input id="sq" dir="auto" placeholder="بحث..."></div><div class="list" id="cl"></div></div>
-  <div class="main" id="mn"><div class="empty">اختار محادثة أو ابدأ واحدة جديدة 💬</div></div>`;
-  $('#bn').onclick=newSheet;$('#bm').onclick=meSheet;$('#sq').oninput=e=>{q=e.target.value.toLowerCase();drawList()};
+  <div style="padding:8px"><input id="sq" dir="auto" placeholder="بحث..."></div><div class="list" id="cl"></div><div id="upn"></div></div>
+  <nav id="tabbar"></nav><div class="main" id="mn"><div class="empty">اختار محادثة أو ابدأ واحدة جديدة 💬</div></div>`;
+  $('#bn').onclick=()=>newSheet();$('#bm').onclick=meSheet;drawTabs();$('#sq').oninput=e=>{q=e.target.value.toLowerCase();drawList()};
 }
 async function loadChats(){const {data,error}=await SB.rpc('chat_list');if(error)return toast(errAr(error));chats=data||[];try{const {data:sc}=await SB.from('chats').select('id').eq('secret',true);secretIds=new Set((sc||[]).map(x=>x.id))}catch(e){}drawList()}
 const cname=c=>(secretIds.has(c.chat_id)?'🔒 ':'')+(c.chat_type==='dm'?(c.other_name||c.other_username):c.chat_type==='text'?'# '+c.chat_title:c.chat_title);
 function drawList(){const l=$('#cl');if(!l)return;drawSrv();
   if(srv)return drawChannels(l);
-  let arr=chats.filter(c=>c.chat_type!=='text').filter(c=>!q||(cname(c)||'').toLowerCase().includes(q)).sort((a,b)=>new Date(b.last_at||0)-new Date(a.last_at||0));
+  let arr=chats.filter(c=>c.chat_type!=='text').filter(c=>!unreadOnly||c.unread>0).filter(c=>!q||(cname(c)||'').toLowerCase().includes(q)).sort((a,b)=>new Date(b.last_at||0)-new Date(a.last_at||0));
   if(fold&&!getF()[fold])fold='';if(fold)arr=arr.filter(c=>getF()[fold].includes(c.chat_id));
   l.innerHTML=chipsHTML()+(arr.length?'<div class="cat">'+(fold?esc(fold):'الرسائل')+'</div>'+arr.map(c=>`<div class="row ${cur&&cur.chat_id===c.chat_id?'on':''}" data-id="${c.chat_id}">${av(cname(c),c.chat_type==='dm'?c.other_avatar:c.chat_avatar)}
   <div class="col"><div class="nm"><span>${c.chat_type==='channel'?'📢 ':c.chat_type==='group'?'👥 ':''}${esc(cname(c))}</span>${c.unread>0&&!c.muted?`<span class="bd">${c.unread}</span>`:''}</div>
@@ -81,12 +81,16 @@ function drawList(){const l=$('#cl');if(!l)return;drawSrv();
   l.querySelectorAll('.row').forEach(r=>{r.onclick=()=>{if(r._lp){r._lp=0;return}openChat(r.dataset.id)};let t;r.oncontextmenu=e=>{e.preventDefault();folderSheet(r.dataset.id)};r.ontouchstart=()=>{t=setTimeout(()=>{r._lp=1;folderSheet(r.dataset.id)},600)};r.ontouchend=r.ontouchmove=()=>clearTimeout(t)});bindChips(l)}
 const previewOf=c=>c.last_kind==='enc'?'🔒 رسالة سرية':c.last_kind==='poll'?'📊 استطلاع':c.last_kind==='sticker'?(c.last_body||'🙂'):c.last_kind==='image'?'🖼 صورة':c.last_kind==='voice'?'🎤 رسالة صوتية':c.last_kind==='file'?'📎 ملف':(c.last_body||'');
 async function openChat(id){cur=chats.find(c=>c.chat_id===id);if(!cur)return;reply=null;editing=null;app.classList.add('chat');
-  $('#mn').innerHTML=`<div class="top"><button class="ic" id="bk">←</button><h2 id="ct" style="cursor:pointer">${esc(cname(cur))}<div class="sub" id="cs"></div></h2>${cur.chat_type==='dm'?'<button class="ic" id="cv">🎥</button><button class="ic" id="ca2">📞</button>':''}${['group','text'].includes(cur.chat_type)?'<button class="ic" id="vcb" title="قناة صوتية">🔊</button>':''}<button class="ic" id="bs">🔍</button></div>
-  <div id="pin"></div><div class="msgs" id="ms"></div><div id="rb"></div><div id="cp"></div>`;
+  $('#mn').innerHTML=`<div class="top"><button class="ic" id="bk">←</button><h2 id="ct" style="cursor:pointer">${cur.chat_type==='dm'?'<span class="hh">@</span>':''}${esc(cname(cur))}<div class="sub" id="cs"></div></h2>${cur.chat_type==='dm'?'<button class="ic" id="cv">🎥</button><button class="ic" id="ca2">📞</button>':''}${['group','text'].includes(cur.chat_type)?'<button class="ic" id="vcb" title="قناة صوتية">🔊</button>':''}${cur.chat_type!=='dm'?'<button class="ic" id="mb" title="الأعضاء">'+IC.users+'</button>':''}<button class="ic" id="bl2" title="كتم">${cur.muted?'🔕':IC.bell}</button><button class="ic" id="pb" title="المثبّت">${IC.pin}</button><button class="ic" id="bs" title="بحث">${IC.search}</button></div>
+  <div id="pin"></div><div class="msgs" id="ms"></div><div id="rb"></div><div id="cp"></div><div id="memp"></div>`;
   $('#bk').onclick=()=>{app.classList.remove('chat');cur=null;drawList()};$('#ct').onclick=cur.chat_type==='text'?()=>srvSheet(sch.find(x=>x.id===cur.chat_id)?.server_id):infoSheet;
   if($('#vcb')){$('#vcb').onclick=()=>vc?toast('إنت في مكالمة صوتية بالفعل'):joinVoice();$('#vcb').style.color=vc&&vc.id===cur.chat_id?'#23a559':''}
   if($('#ca2')){$('#ca2').onclick=()=>startCall(false);$('#cv').onclick=()=>startCall(true)}
   $('#bs').onclick=()=>{const t=prompt('دوّر في الرسايل:');if(t!==null){msgs_filter=t.toLowerCase();drawMsgs()}};msgs_filter='';
+  if($('#mb'))$('#mb').onclick=toggleMembers;$('#pb').onclick=pinsSheet;$('#bl2').onclick=async()=>{const c=cur;await SB.from('chat_members').update({muted:!c.muted}).match({chat_id:c.chat_id,user_id:me.id});c.muted=!c.muted;$('#bl2').innerHTML=c.muted?'🔕':IC.bell;toast(c.muted?'اتكتم':'اتفعّل');loadChats()};
+  $('#mn').classList.toggle('mem',memOpen&&innerWidth>=1000&&cur.chat_type!=='dm');drawMembers();
+  if($('#mb'))$('#mb').onclick=toggleMembers;$('#pb').onclick=pinsSheet;$('#bl2').onclick=async()=>{const c=cur;await SB.from('chat_members').update({muted:!c.muted}).match({chat_id:c.chat_id,user_id:me.id});c.muted=!c.muted;$('#bl2').innerHTML=c.muted?'🔕':IC.bell;toast(c.muted?'اتكتم':'اتفعّل');loadChats()};
+  $('#mn').classList.toggle('mem',memOpen&&innerWidth>=1000&&cur.chat_type!=='dm');drawMembers();
   const canPost=cur.chat_type==='text'?canPostText(cur.chat_id):(cur.chat_type!=='channel'||['owner','admin'].includes(cur.my_role));
   $('#cs').textContent=cur.chat_type==='dm'?(online.has(cur.other_id)?'🟢 متصل':'@'+cur.other_username):cur.chat_type==='text'?('# '+(srvs.find(x=>x.id===sch.find(y=>y.id===cur.chat_id)?.server_id)?.name||'')):(cur.member_count+' عضو');
   $('#cp').innerHTML=canPost?`<div class="comp"><div class="box">${secretIds.has(cur.chat_id)?'':'<button class="ic" id="at">＋</button>'}<textarea id="tx" dir="auto" placeholder="اكتب رسالة..." rows="1"></textarea>${secretIds.has(cur.chat_id)?'':'<button class="ic" id="mic">🎤</button>'}<button class="ic" id="sd" style="color:var(--a)">➤</button></div></div><input type="file" id="fl" hidden>`:`<div class="bar" style="justify-content:center">القناة دي للمشرفين بس</div>`;
@@ -110,7 +114,7 @@ function msgHTML(m,prev){const mine=m.sender_id===me.id,p=profs[m.sender_id]||{}
   const rs=(reacts[m.id]||[]).reduce((a,r)=>{(a[r.emoji]=a[r.emoji]||[]).push(r.user_id);return a},{});
   const first=!prev||prev.sender_id!==m.sender_id||new Date(m.created_at)-new Date(prev.created_at)>300000||!!m.reply_to||!!m.forwarded_from;
   const nm=p.display_name||p.username||'';
-  return `<div class="b ${first?'first':''} ${m.deleted?'del':''}" data-id="${m.id}">${first?av(nm,p.avatar_url):'<div class="sp"></div>'}<div class="mc">
+  return `<div class="b ${first?'first':''} ${m.deleted?'del':''}" data-id="${m.id}">${m.deleted?'':'<div class="act"><button data-x="r">😀</button><button data-x="p">↩</button><button data-x="m">⋯</button></div>'}${first?av(nm,p.avatar_url):'<div class="sp"></div>'}<div class="mc">
   ${first?`<div class="hd"><span class="who" ${mine?'style="color:#c9cdfb"':''}>${esc(nm)}</span><span class="tm">${m.pinned?'📌 ':''}${tm(m.created_at)}${m.edited_at?' (معدّلة)':''}${mine&&cur.chat_type==='dm'&&cur.other_read_at&&new Date(cur.other_read_at)>=new Date(m.created_at)?' ✓✓':''}</span></div>`:''}
   ${m.forwarded_from?`<div class="sub">↪ محوّلة من ${esc(m.forwarded_from)}</div>`:''}${rp?`<div class="rp">${esc((rp.deleted?'محذوفة':mtxt(rp)).slice(0,60))}</div>`:''}
   <div class="tx2">${body}</div>
@@ -120,6 +124,7 @@ function drawMsgs(stick=true){const el=$('#ms');if(!el)return;const f=msgs_filte
   el.querySelectorAll('.b').forEach(b=>{const id=b.dataset.id;let t;b.oncontextmenu=e=>{e.preventDefault();menu(id,e.clientX,e.clientY)};
     b.ontouchstart=e=>{t=setTimeout(()=>{const x=e.touches[0];menu(id,x.clientX,x.clientY)},450)};b.ontouchend=b.ontouchmove=()=>clearTimeout(t);b.ondblclick=()=>menu(id,b.getBoundingClientRect().left,b.getBoundingClientRect().top);
     b.querySelectorAll('.rx span').forEach(s=>s.onclick=ev=>{ev.stopPropagation();toggleR(id,s.dataset.e)})});
+  el.querySelectorAll('.act button').forEach(bt=>bt.onclick=ev=>{ev.stopPropagation();const id=bt.closest('.b').dataset.id,m=msgs.find(z=>z.id===id);if(!m)return;const x=bt.dataset.x;if(x==='r')emojiPick(id);else if(x==='p'){reply=m;bar();const t=$('#tx');if(t)t.focus()}else{const r=bt.getBoundingClientRect();menu(id,Math.max(8,r.left-150),r.bottom)}});
   el.querySelectorAll('.pv').forEach(b=>b.onclick=async ev=>{ev.stopPropagation();const id=b.dataset.m;const {error}=await SB.rpc('vote_poll',{p_msg:id,p_opt:+b.dataset.i});if(error)return toast(errAr(error));const {data}=await SB.from('poll_votes').select('*').eq('message_id',id);votes[id]=data||[];drawMsgs(false)});
   const pm=msgs.filter(m=>m.pinned&&!m.deleted).pop();$('#pin').innerHTML=pm?`<div class="bar">📌 ${esc(mtxt(pm).slice(0,70))}</div>`:(cur&&secretIds.has(cur.chat_id)?secBar:'');
   if(stick&&near||stick&&!el.dataset.init){el.scrollTop=el.scrollHeight;el.dataset.init=1}}
@@ -225,9 +230,9 @@ function myPerm(sid,p){const sv=srvs.find(x=>x.id===sid);if(!sv)return false;if(
 function canPostText(cid){const c=sch.find(x=>x.id===cid);if(!c)return false;return myPerm(c.server_id,'send')&&(c.post_perm==='everyone'||myPerm(c.server_id,'manage_messages'))}
 function drawSrv(){const b=$('#rail');if(!b)return;const ini=n=>{const a=[...n.trim()];return a.slice(0,2).join('').toUpperCase()};
   const w=(id,inner,cls='')=>`<div class="w ${(srv||'')===id&&id!=='+'?'on':''}"><button class="si ${cls} ${(srv||'')===id&&id!=='+'?'on':''}" data-s="${id}" title="">${inner}</button></div>`;
-  b.innerHTML=w('','💬')+'<div class="sep"></div>'+srvs.map(x=>w(x.id,esc(ini(x.name)))).join('')+`<div class="w"><button class="si add" id="addsv">＋</button></div><div style="flex:1"></div><div class="w"><button class="si" id="meb" style="background:none">${me.p.avatar_url?`<img src="${esc(me.p.avatar_url)}" style="width:100%;height:100%;object-fit:cover">`:esc((me.p.display_name||'?').charAt(0).toUpperCase())}</button></div>`;
+  b.innerHTML=w('','💬')+'<div class="sep"></div>'+srvs.map(x=>w(x.id,esc(ini(x.name)))).join('')+`<div class="w"><button class="si add" id="addsv">＋</button></div><div style="flex:1"></div><div class="w" style="display:none"><button class="si" id="meb" style="background:none">${me.p.avatar_url?`<img src="${esc(me.p.avatar_url)}" style="width:100%;height:100%;object-fit:cover">`:esc((me.p.display_name||'?').charAt(0).toUpperCase())}</button></div>`;
   b.querySelectorAll('button[data-s]').forEach(x=>x.onclick=()=>{srv=x.dataset.s||null;drawList()});$('#addsv').onclick=()=>newSheet('server');$('#meb').onclick=meSheet;
-  const t=$('#sht');if(t)t.textContent=srv?(srvs.find(x=>x.id===srv)?.name||''):'الرسائل المباشرة'}
+  const t=$('#sht');if(t){const sv=srv&&srvs.find(x=>x.id===srv);t.innerHTML=sv?esc(sv.name)+' <span style="color:var(--m)">⌄</span>':'الرسائل المباشرة';t.style.cursor=sv?'pointer':'';t.onclick=sv?()=>srvSheet(srv):null}updatePanel();drawTabs()}
 function drawChannels(l){const sv=srvs.find(x=>x.id===srv);if(!sv){srv=null;return drawList()}
   const list=sch.filter(c=>c.server_id===srv&&(!q||c.title.includes(q)));const cats=[...new Set(list.map(c=>c.category))];
   l.innerHTML=`<div class="row" id="sh" style="color:var(--t)"><div class="col"><div class="nm"><span>⚙ إعدادات السيرفر</span></div><div class="sub">${smem.filter(m=>m.server_id===srv).length} عضو</div></div></div>`+
@@ -368,7 +373,7 @@ function folderSheet(cid){const F=getF(),names=Object.keys(F);sheet(`<h3>فول�
   $('#sv',s).onclick=()=>{const nn=$('#nf',s).value.trim().slice(0,20);s.querySelectorAll('[data-n]').forEach(c=>{const n=c.dataset.n,a=F[n].filter(x=>x!==cid);if(c.checked)a.push(cid);F[n]=a});if(nn){F[nn]=F[nn]||[];if(!F[nn].includes(cid))F[nn].push(cid)}saveF();d.remove();drawList()}})}
 /* voice rooms: small free mesh (WebRTC, audio only, up to 6 people) */
 const vcSend=(to,p)=>vc&&vc.ch.send({type:'broadcast',event:'sig',payload:{to,from:me.id,...p}});
-function vcUI(){let d=$('#vcbar');if(!vc){if(d)d.remove();const g=$('#vcgrid');if(g)g.remove();return}if(!d){d=document.createElement('div');d.id='vcbar';document.body.appendChild(d)}
+function vcUI(){updatePanel();let d=$('#vcbar');if(!vc){if(d)d.remove();const g=$('#vcgrid');if(g)g.remove();return}if(!d){d=document.createElement('div');d.id='vcbar';document.body.appendChild(d)}
   const ids=Object.keys(vc.ch.presenceState());d.innerHTML=`<span>🔊 ${esc(vc.name)} · ${ids.length}</span><span class="vp">${ids.map(i=>`<b title="${esc((profs[i]||{}).display_name||'')}">${av((i===me.id?me.p.display_name:(profs[i]||{}).display_name)||'?','')}</b>`).join('')}</span><button class="btn sm" id="vm" style="background:${vc.muted?'#da373c':'#4e5058'}">${vc.muted?'🔇':'🎙'}</button><button class="btn sm" id="vv" style="background:${vc.vsrc==='cam'?'#23a559':'#4e5058'}">📹</button>${navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia?`<button class="btn sm" id="vs" style="background:${vc.vsrc==='scr'?'#23a559':'#4e5058'}">🖥</button>`:''}<button class="btn sm" id="vl" style="background:#da373c">خروج</button>`;
   $('#vm').onclick=()=>{vc.muted=!vc.muted;vc.stream.getAudioTracks().forEach(t=>t.enabled=!vc.muted);vcUI()};$('#vv').onclick=()=>setVideo('cam');if($('#vs'))$('#vs').onclick=()=>setVideo('scr');$('#vl').onclick=leaveVoice}
 function vcGrid(){let g=$('#vcgrid');if(!vc){if(g)g.remove();return}if(!g){g=document.createElement('div');g.id='vcgrid';document.body.appendChild(g)}
@@ -379,7 +384,7 @@ function vcPeer(u){if(vc.peers[u])return vc.peers[u];const pc=new RTCPeerConnect
   if(vc.vtrack)o.vs=pc.addTrack(vc.vtrack,vc.vstream);
   pc.onnegotiationneeded=async()=>{try{o.making=true;await pc.setLocalDescription();vcSend(u,{type:'desc',desc:pc.localDescription})}catch(e){}finally{o.making=false}};
   pc.onicecandidate=e=>{if(e.candidate)vcSend(u,{type:'ice',cand:e.candidate})};
-  pc.ontrack=e=>{if(e.track.kind==='audio'){let a=o.audio;if(!a){a=o.audio=document.createElement('audio');a.autoplay=true;a.playsInline=true;a.dataset.u=u;document.body.appendChild(a)}a.srcObject=new MediaStream([e.track]);a.play&&a.play().catch(()=>{})}
+  pc.ontrack=e=>{if(e.track.kind==='audio'){let a=o.audio;if(!a){a=o.audio=document.createElement('audio');a.autoplay=true;a.muted=deaf;a.playsInline=true;a.dataset.u=u;document.body.appendChild(a)}a.srcObject=new MediaStream([e.track]);a.play&&a.play().catch(()=>{})}
     else{const k=u+':'+e.track.id,ms=new MediaStream([e.track]);vcTile(k,ms,false);e.track.onmute=()=>vcTileHide(k);e.track.onunmute=()=>vcTile(k,ms,false);e.track.onended=()=>vcTileHide(k)}};
   pc.onconnectionstatechange=()=>{if(pc.connectionState==='disconnected'){clearTimeout(o.rt);o.rt=setTimeout(()=>{if(pc.connectionState==='disconnected'){try{pc.restartIce()}catch(e){}}},4000)}if(pc.connectionState==='failed'&&!o.rs){o.rs=1;try{pc.restartIce()}catch(e){}setTimeout(()=>{if(vc&&vc.peers[u]===o&&pc.connectionState==='failed')dropPeer(u)},8000);return}if(pc.connectionState==='closed')dropPeer(u)};return o}
 function dropPeer(u){const o=vc&&vc.peers[u];if(!o)return;try{o.pc.close()}catch(e){}if(o.audio)o.audio.remove();const g=$('#vcgrid');if(g)g.querySelectorAll('.vt').forEach(t=>{if(t.dataset.k.startsWith(u+':'))t.remove()});delete vc.peers[u];vcGrid()}
@@ -414,11 +419,11 @@ async function e2eInit(){if(e2eK)return e2eK;if(!crypto.subtle)throw new Error('
   if(!st){const kp=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveKey']);st={priv:await crypto.subtle.exportKey('jwk',kp.privateKey),pub:jwkPub(await crypto.subtle.exportKey('jwk',kp.publicKey))};localStorage.setItem(key,JSON.stringify(st))}
   const priv=await crypto.subtle.importKey('jwk',st.priv,{name:'ECDH',namedCurve:'P-256'},false,['deriveKey']);
   e2eK={priv,pub:st.pub,pubS:pubStr(st.pub)};
-  if(!me.p.e2e_pub||pubStr(me.p.e2e_pub)!==e2eK.pubS){const {error}=await SB.from('profiles').update({e2e_pub:e2eK.pub}).eq('id',me.id);if(!error)me.p.e2e_pub=e2eK.pub}
+  if(me.p.e2e_pub!==e2eK.pubS){const {error}=await SB.from('profiles').update({e2e_pub:e2eK.pubS}).eq('id',me.id);if(!error)me.p.e2e_pub=e2eK.pubS}
   return e2eK}
 async function aesFor(otherPubJwk){const k=await e2eInit();const op=await crypto.subtle.importKey('jwk',jwkPub(otherPubJwk),{name:'ECDH',namedCurve:'P-256'},false,[]);
   return crypto.subtle.deriveKey({name:'ECDH',public:op},k.priv,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
-async function peerPub(uid){await need([uid]);const {data}=await SB.from('profiles').select('e2e_pub').eq('id',uid).single();const pub=data&&data.e2e_pub;if(!pub)throw new Error('الطرف التاني لسه ما فتحش التطبيق بالنسخة الجديدة');
+async function peerPub(uid){await need([uid]);const {data}=await SB.from('profiles').select('e2e_pub').eq('id',uid).single();let pub=null;try{pub=JSON.parse(data.e2e_pub)}catch(e){}if(!pub)throw new Error('الطرف التاني لسه ما فتحش التطبيق بالنسخة الجديدة');
   const sk='peer:'+me.id+':'+uid,old=localStorage.getItem(sk),now=pubStr(pub);if(!old)localStorage.setItem(sk,now);else if(old!==now&&!confirm('⚠ مفتاح التشفير بتاع الطرف التاني اتغيّر (جهاز جديد؟). تكمّل؟')) throw new Error('اتلغى');else localStorage.setItem(sk,now);return pub}
 async function encMsg(text){if(text.length>1500)throw new Error('الرسالة السرية لحد 1500 حرف');const k=await e2eInit();const pub=await peerPub(cur.other_id);const key=await aesFor(pub);
   const iv=crypto.getRandomValues(new Uint8Array(12));const c=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(text));
@@ -434,3 +439,35 @@ async function reoffer(){if(!call||!call.pc)return;try{const o=await call.pc.cre
 function vcBR(){if(!vc)return;const n=Math.max(1,Object.keys(vc.peers).length);for(const u in vc.peers){const o=vc.peers[u];if(!o.vs)continue;try{const sn=o.vs.sender||o.vs,pr=sn.getParameters();if(!pr.encodings||!pr.encodings.length)pr.encodings=[{}];pr.encodings[0].maxBitrate=Math.round(1500000/n);sn.setParameters(pr).catch(()=>{})}catch(e){}}}
 function turnSheet(){const cur0=localStorage.getItem('turn')||'';const v=prompt('سيرفر TURN مجاني خاص بيك (اختياري). اكتب JSON: {"urls":"turn:host:443","username":"..","credential":".."} أو سيبه فاضي للمسح:',cur0);if(v===null)return;if(!v.trim()){localStorage.removeItem('turn');return toast('اتمسح')}try{const t=JSON.parse(v);if(!t.urls)throw 0;localStorage.setItem('turn',JSON.stringify(t));toast('اتحفظ')}catch(e){toast('صيغة غلط')}}
 Object.assign(EN,{'محادثة سرية (مشفرة)':'Secret chat (encrypted)','رسالة سرية':'Secret message','الملف أكبر من 50MB':'File is larger than 50MB','الغرفة مليانة (8 أقصى حاجة)':'Room is full (max 8)','الفيديو لحد 5 أشخاص بس':'Video is limited to 5 people','التشفير مش مدعوم هنا':'Encryption not supported here','الرسالة السرية لحد 1500 حرف':'Secret messages are limited to 1500 characters','فشل التشفير':'Encryption failed','الطرف التاني لسه ما فتحش التطبيق بالنسخة الجديدة':'The other person has not opened the new version yet','مش قادر أفك التشفير (جهاز تاني؟)':'Cannot decrypt (another device?)','صيغة غلط':'Invalid format','إعداد TURN':'TURN setup'});
+
+/* ===== build 7: Discord layout layer ===== */
+var unreadOnly=false,selfMute=false,deaf=false,memOpen=false;
+const SV=d=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="${d}"/></svg>`;
+const IC={users:SV("M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"),
+ pin:SV("M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z"),
+ search:SV("M15.5 14h-.79l-.28-.27A6.47 6.47 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"),
+ home:SV("M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"),bell:SV("M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"),
+ user:SV("M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z")};
+function setMute(v){if(vc){vc.muted=v;vc.stream.getAudioTracks().forEach(t=>t.enabled=!v);vcUI()}else selfMute=v;updatePanel()}
+function applyDeaf(){if(vc)for(const u in vc.peers){const a=vc.peers[u].audio;if(a)a.muted=deaf}const r=$('#rv');if(r)r.muted=deaf}
+function updatePanel(){const el=$('#upn');if(!el||!me)return;const p=me.p;
+  if(vc&&!vc.init){vc.init=1;if(selfMute){vc.muted=true;vc.stream.getAudioTracks().forEach(t=>t.enabled=false)}}
+  const muted=vc?vc.muted:selfMute;applyDeaf();
+  el.innerHTML=(vc?`<div class="vcp"><div style="min-width:0"><b style="color:#23a559;font-size:13px">🔊 صوت متصل</b><div class="sub">${esc(vc.name)}</div></div><button class="ic" id="vcx" title="خروج" style="color:#f23f42">📞</button></div>`:'')+
+  `<div class="up"><div class="avw">${av(p.display_name,p.avatar_url)}<i class="dot"></i></div><div class="col"><div class="nm" style="justify-content:flex-start">${esc(p.display_name)}</div><div class="sub">${vc?'في روم صوتي':'متصل'}</div></div><button class="ic ${muted?'off':''}" id="pm" title="كتم المايك">${muted?'🔇':'🎤'}</button><button class="ic ${deaf?'off':''}" id="pd" title="صمم">${deaf?'🔕':'🎧'}</button><button class="ic" id="ps" title="الإعدادات">⚙</button></div>`;
+  $('#pm').onclick=()=>setMute(!muted);$('#pd').onclick=()=>{deaf=!deaf;setMute(deaf);applyDeaf();updatePanel()};$('#ps').onclick=meSheet;if($('#vcx'))$('#vcx').onclick=leaveVoice}
+function drawTabs(){const n=$('#tabbar');if(!n)return;const un=chats.reduce((a,c)=>a+(c.unread>0&&!c.muted?c.unread:0),0);
+  n.innerHTML=`<button class="${!unreadOnly?'on':''}" data-t="h">${IC.home}<span>الرئيسية</span></button><button class="${unreadOnly?'on':''}" data-t="n">${IC.bell}${un?`<i class="bd">${un>99?'99+':un}</i>`:''}<span>الإشعارات</span></button><button data-t="u">${IC.user}<span>إنت</span></button>`;
+  n.querySelectorAll('button').forEach(b=>b.onclick=()=>{const t=b.dataset.t;if(t==='u')return meSheet();unreadOnly=t==='n';if(t==='h'||t==='n')srv=null;drawList()})}
+function toggleMembers(){const m=$('#mn');if(!m)return;memOpen=!m.classList.contains('mem');m.classList.toggle('mem',memOpen);drawMembers()}
+async function drawMembers(){const el=$('#memp'),c=cur;if(!el||!c)return;if(c.chat_type==='dm'){el.innerHTML='';return}
+  let ids=[],role={};
+  if(c.chat_type==='text'){const sid=(sch.find(x=>x.id===c.chat_id)||{}).server_id,sv=srvs.find(x=>x.id===sid);ids=smem.filter(m=>m.server_id===sid).map(m=>m.user_id);if(sv)role[sv.owner_id]='owner'}
+  else{const {data}=await SB.from('chat_members').select('user_id,role').eq('chat_id',c.chat_id);(data||[]).forEach(x=>{ids.push(x.user_id);role[x.user_id]=x.role})}
+  await need(ids);if(cur!==c||!$('#memp'))return;ids=[...new Set(ids)];const on=u=>u===me.id||online.has(u);
+  const row=u=>{const p=profs[u]||{};return `<div class="mrow ${on(u)?'':'off'}"><div class="avw">${av(p.display_name||'?',p.avatar_url)}<i class="dot ${on(u)?'':'gr'}"></i></div><div class="col"><div class="nm" style="justify-content:flex-start">${esc(p.display_name||p.username||'')}${role[u]==='owner'?' 👑':''}</div></div></div>`};
+  const staff=ids.filter(u=>['owner','admin'].includes(role[u])),rest=ids.filter(u=>!staff.includes(u)),ro=rest.filter(on),rf=rest.filter(u=>!on(u));
+  el.innerHTML=(staff.length?`<div class="cat">المشرفين — ${staff.length}</div>`+staff.map(row).join(''):'')+(ro.length?`<div class="cat">متصل — ${ro.length}</div>`+ro.map(row).join(''):'')+(rf.length?`<div class="cat">غير متصل — ${rf.length}</div>`+rf.map(row).join(''):'')}
+function pinsSheet(){const pm=msgs.filter(m=>m.pinned&&!m.deleted);sheet(`<h3>📌 الرسايل المثبّتة</h3>`+(pm.length?pm.map(m=>`<div class="row" style="display:block"><div class="sub">${esc((profs[m.sender_id]||{}).display_name||'')}</div><div style="color:var(--t)">${esc(mtxt(m).slice(0,200))}</div></div>`).join(''):'<div class="sub">مفيش رسايل مثبّتة</div>'))}
+Object.assign(EN,{'الأعضاء':'Members','كتم':'Mute','المثبّت':'Pinned','بحث':'Search','الرئيسية':'Home','الإشعارات':'Notifications','إنت':'You','صوت متصل':'Voice connected','في روم صوتي':'In voice room','متصل':'Online','كتم المايك':'Mute mic','صمم':'Deafen','الإعدادات':'Settings','المشرفين — ':'Staff — ','الرسايل المثبّتة':'Pinned messages','مفيش رسايل مثبّتة':'No pinned messages','اتكتم':'Muted','اتفعّل':'Unmuted'});
+ENR.push(["^المشرفين — (\\d+)$","Staff — $1"],["^متصل — (\\d+)$","Online — $1"],["^غير متصل — (\\d+)$","Offline — $1"]);
