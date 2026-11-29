@@ -30,6 +30,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 let votes={},folders=null,fold='',vc=null,pushOn=false;const VAPID='BEYx7Zeltv6wlM1XnEs8lwVk-G8H4pEZhnJetXl8ry4mDsb6r3SszlYjlD6j2cuakFqjhRLJrvX6DQ6uvqS2jw4';
 let blocked=new Set(),online=new Set(),typing={},pres=null,inboxCh={};
 let srvs=[],sch=[],roles=[],smem=[],mroles=[],srv=null;
+var dec={},secretIds=new Set(),secBar='';
 let me=null,chats=[],cur=null,msgs=[],reacts={},profs={},reply=null,editing=null,ch=null,q='';
 const EMOJI=['👍','❤️','😂','😮','😢','🙏'];
 const toast=t=>{const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)};
@@ -68,8 +69,8 @@ function shell(){
   <div class="main" id="mn"><div class="empty">اختار محادثة أو ابدأ واحدة جديدة 💬</div></div>`;
   $('#bn').onclick=newSheet;$('#bm').onclick=meSheet;$('#sq').oninput=e=>{q=e.target.value.toLowerCase();drawList()};
 }
-async function loadChats(){const {data,error}=await SB.rpc('chat_list');if(error)return toast(errAr(error));chats=data||[];drawList()}
-const cname=c=>c.chat_type==='dm'?(c.other_name||c.other_username):c.chat_type==='text'?'# '+c.chat_title:c.chat_title;
+async function loadChats(){const {data,error}=await SB.rpc('chat_list');if(error)return toast(errAr(error));chats=data||[];try{const {data:sc}=await SB.from('chats').select('id').eq('secret',true);secretIds=new Set((sc||[]).map(x=>x.id))}catch(e){}drawList()}
+const cname=c=>(secretIds.has(c.chat_id)?'🔒 ':'')+(c.chat_type==='dm'?(c.other_name||c.other_username):c.chat_type==='text'?'# '+c.chat_title:c.chat_title);
 function drawList(){const l=$('#cl');if(!l)return;drawSrv();
   if(srv)return drawChannels(l);
   let arr=chats.filter(c=>c.chat_type!=='text').filter(c=>!q||(cname(c)||'').toLowerCase().includes(q)).sort((a,b)=>new Date(b.last_at||0)-new Date(a.last_at||0));
@@ -78,7 +79,7 @@ function drawList(){const l=$('#cl');if(!l)return;drawSrv();
   <div class="col"><div class="nm"><span>${c.chat_type==='channel'?'📢 ':c.chat_type==='group'?'👥 ':''}${esc(cname(c))}</span>${c.unread>0&&!c.muted?`<span class="bd">${c.unread}</span>`:''}</div>
   <div class="sub">${c.last_deleted?'رسالة محذوفة':esc(previewOf(c))}</div></div></div>`).join(''):'<div class="empty" style="padding:30px">'+(fold?'الفولدر فاضي. اضغط مطوّلاً على محادثة عشان تضيفها':'مفيش محادثات لسه. دوس ＋')+'</div>');
   l.querySelectorAll('.row').forEach(r=>{r.onclick=()=>{if(r._lp){r._lp=0;return}openChat(r.dataset.id)};let t;r.oncontextmenu=e=>{e.preventDefault();folderSheet(r.dataset.id)};r.ontouchstart=()=>{t=setTimeout(()=>{r._lp=1;folderSheet(r.dataset.id)},600)};r.ontouchend=r.ontouchmove=()=>clearTimeout(t)});bindChips(l)}
-const previewOf=c=>c.last_kind==='poll'?'📊 استطلاع':c.last_kind==='sticker'?(c.last_body||'🙂'):c.last_kind==='image'?'🖼 صورة':c.last_kind==='voice'?'🎤 رسالة صوتية':c.last_kind==='file'?'📎 ملف':(c.last_body||'');
+const previewOf=c=>c.last_kind==='enc'?'🔒 رسالة سرية':c.last_kind==='poll'?'📊 استطلاع':c.last_kind==='sticker'?(c.last_body||'🙂'):c.last_kind==='image'?'🖼 صورة':c.last_kind==='voice'?'🎤 رسالة صوتية':c.last_kind==='file'?'📎 ملف':(c.last_body||'');
 async function openChat(id){cur=chats.find(c=>c.chat_id===id);if(!cur)return;reply=null;editing=null;app.classList.add('chat');
   $('#mn').innerHTML=`<div class="top"><button class="ic" id="bk">←</button><h2 id="ct" style="cursor:pointer">${esc(cname(cur))}<div class="sub" id="cs"></div></h2>${cur.chat_type==='dm'?'<button class="ic" id="cv">🎥</button><button class="ic" id="ca2">📞</button>':''}${['group','text'].includes(cur.chat_type)?'<button class="ic" id="vcb" title="قناة صوتية">🔊</button>':''}<button class="ic" id="bs">🔍</button></div>
   <div id="pin"></div><div class="msgs" id="ms"></div><div id="rb"></div><div id="cp"></div>`;
@@ -88,13 +89,13 @@ async function openChat(id){cur=chats.find(c=>c.chat_id===id);if(!cur)return;rep
   $('#bs').onclick=()=>{const t=prompt('دوّر في الرسايل:');if(t!==null){msgs_filter=t.toLowerCase();drawMsgs()}};msgs_filter='';
   const canPost=cur.chat_type==='text'?canPostText(cur.chat_id):(cur.chat_type!=='channel'||['owner','admin'].includes(cur.my_role));
   $('#cs').textContent=cur.chat_type==='dm'?(online.has(cur.other_id)?'🟢 متصل':'@'+cur.other_username):cur.chat_type==='text'?('# '+(srvs.find(x=>x.id===sch.find(y=>y.id===cur.chat_id)?.server_id)?.name||'')):(cur.member_count+' عضو');
-  $('#cp').innerHTML=canPost?`<div class="comp"><div class="box"><button class="ic" id="at">＋</button><textarea id="tx" dir="auto" placeholder="اكتب رسالة..." rows="1"></textarea><button class="ic" id="mic">🎤</button><button class="ic" id="sd" style="color:var(--a)">➤</button></div></div><input type="file" id="fl" hidden>`:`<div class="bar" style="justify-content:center">القناة دي للمشرفين بس</div>`;
+  $('#cp').innerHTML=canPost?`<div class="comp"><div class="box">${secretIds.has(cur.chat_id)?'':'<button class="ic" id="at">＋</button>'}<textarea id="tx" dir="auto" placeholder="اكتب رسالة..." rows="1"></textarea>${secretIds.has(cur.chat_id)?'':'<button class="ic" id="mic">🎤</button>'}<button class="ic" id="sd" style="color:var(--a)">➤</button></div></div><input type="file" id="fl" hidden>`:`<div class="bar" style="justify-content:center">القناة دي للمشرفين بس</div>`;
   if(canPost){$('#sd').onclick=send;$('#tx').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&innerWidth>760){e.preventDefault();send()}};
-    $('#tx').oninput=()=>sendTyping();$('#at').onclick=attachSheet;$('#fl').onchange=e=>{if(e.target.files[0])upload(e.target.files[0])};$('#mic').onclick=rec}
+    $('#tx').oninput=()=>sendTyping();if($('#at'))$('#at').onclick=attachSheet;$('#fl').onchange=e=>{if(e.target.files[0])upload(e.target.files[0])};if($('#mic'))$('#mic').onclick=rec}
   const {data}=await SB.from('messages').select('*').eq('chat_id',id).order('created_at',{ascending:false}).limit(150);msgs=(data||[]).reverse();
   const ids=msgs.map(m=>m.id);reacts={};if(ids.length){const {data:r}=await SB.from('reactions').select('*').in('message_id',ids);(r||[]).forEach(addR)}
   votes={};const pids=msgs.filter(m=>m.kind==='poll').map(m=>m.id);if(pids.length){const {data:pv}=await SB.from('poll_votes').select('*').in('message_id',pids);(pv||[]).forEach(v=>(votes[v.message_id]=votes[v.message_id]||[]).push(v))}
-  await need(msgs.map(m=>m.sender_id));drawMsgs();SB.rpc('mark_read',{p_chat:id}).then(loadChats)}
+  await need(msgs.map(m=>m.sender_id));await decAll(msgs);if(secretIds.has(id))secretBanner();drawMsgs();SB.rpc('mark_read',{p_chat:id}).then(loadChats)}
 let msgs_filter='';
 const addR=r=>{(reacts[r.message_id]=reacts[r.message_id]||[]).push(r)};
 async function need(ids){const m=[...new Set(ids)].filter(i=>!profs[i]);if(!m.length)return;const {data}=await SB.from('profiles').select('*').in('id',m);(data||[]).forEach(p=>profs[p.id]=p)}
@@ -105,7 +106,7 @@ function msgHTML(m,prev){const mine=m.sender_id===me.id,p=profs[m.sender_id]||{}
     else if(m.kind==='voice')body+=m.media_expired?'<i>🎤 اتحذفت</i>':`<audio controls src="${esc(pub('media',m.media_path))}"></audio>`;
     else if(m.kind==='file')body+=m.media_expired?'<i>📎 الملف اتحذف</i>':`<a href="${esc(pub('media',m.media_path))}" target="_blank" style="color:#00a8fc">📎 ${esc(m.media_name)}</a>`;
     if(m.kind==='poll')body=pollHTML(m);else if(m.kind==='sticker')body=`<div class="stk">${esc(m.body)}</div>`;
-    else if(m.body)body+=(body?'<br>':'')+esc(m.body).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" style="color:#00a8fc">$1</a>')}
+    else if(m.kind==='enc')body=esc(dec[m.id]||'🔒 مش قادر أفك التشفير (جهاز تاني؟)');else if(m.body)body+=(body?'<br>':'')+esc(m.body).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" style="color:#00a8fc">$1</a>')}
   const rs=(reacts[m.id]||[]).reduce((a,r)=>{(a[r.emoji]=a[r.emoji]||[]).push(r.user_id);return a},{});
   const first=!prev||prev.sender_id!==m.sender_id||new Date(m.created_at)-new Date(prev.created_at)>300000||!!m.reply_to||!!m.forwarded_from;
   const nm=p.display_name||p.username||'';
@@ -114,17 +115,17 @@ function msgHTML(m,prev){const mine=m.sender_id===me.id,p=profs[m.sender_id]||{}
   ${m.forwarded_from?`<div class="sub">↪ محوّلة من ${esc(m.forwarded_from)}</div>`:''}${rp?`<div class="rp">${esc((rp.deleted?'محذوفة':mtxt(rp)).slice(0,60))}</div>`:''}
   <div class="tx2">${body}</div>
   ${Object.keys(rs).length?`<div class="rx">${Object.entries(rs).map(([e,u])=>`<span class="${u.includes(me.id)?'mine':''}" data-e="${e}">${e} ${u.length}</span>`).join('')}</div>`:''}</div></div>`}
-function drawMsgs(stick=true){const el=$('#ms');if(!el)return;const f=msgs_filter?msgs.filter(m=>(m.body||'').toLowerCase().includes(msgs_filter)):msgs;
+function drawMsgs(stick=true){const el=$('#ms');if(!el)return;const f=msgs_filter?msgs.filter(m=>(m.kind==='enc'?(dec[m.id]||''):(m.body||'')).toLowerCase().includes(msgs_filter)):msgs;
   const near=el.scrollHeight-el.scrollTop-el.clientHeight<200;el.innerHTML=f.map((m,i)=>msgHTML(m,f[i-1])).join('')||'<div class="empty">ابدأ المحادثة 👋</div>';
   el.querySelectorAll('.b').forEach(b=>{const id=b.dataset.id;let t;b.oncontextmenu=e=>{e.preventDefault();menu(id,e.clientX,e.clientY)};
     b.ontouchstart=e=>{t=setTimeout(()=>{const x=e.touches[0];menu(id,x.clientX,x.clientY)},450)};b.ontouchend=b.ontouchmove=()=>clearTimeout(t);b.ondblclick=()=>menu(id,b.getBoundingClientRect().left,b.getBoundingClientRect().top);
     b.querySelectorAll('.rx span').forEach(s=>s.onclick=ev=>{ev.stopPropagation();toggleR(id,s.dataset.e)})});
   el.querySelectorAll('.pv').forEach(b=>b.onclick=async ev=>{ev.stopPropagation();const id=b.dataset.m;const {error}=await SB.rpc('vote_poll',{p_msg:id,p_opt:+b.dataset.i});if(error)return toast(errAr(error));const {data}=await SB.from('poll_votes').select('*').eq('message_id',id);votes[id]=data||[];drawMsgs(false)});
-  const pm=msgs.filter(m=>m.pinned&&!m.deleted).pop();$('#pin').innerHTML=pm?`<div class="bar">📌 ${esc(mtxt(pm).slice(0,70))}</div>`:'';
+  const pm=msgs.filter(m=>m.pinned&&!m.deleted).pop();$('#pin').innerHTML=pm?`<div class="bar">📌 ${esc(mtxt(pm).slice(0,70))}</div>`:(cur&&secretIds.has(cur.chat_id)?secBar:'');
   if(stick&&near||stick&&!el.dataset.init){el.scrollTop=el.scrollHeight;el.dataset.init=1}}
 function menu(id,x,y){document.querySelectorAll('.menu').forEach(m=>m.remove());const m=msgs.find(z=>z.id===id);if(!m||m.deleted)return;
   const mine=m.sender_id===me.id,adm=['owner','admin'].includes(cur.my_role);const it=[];
-  EMOJI.forEach(e=>0);it.push(['😀 تفاعل',()=>emojiPick(id)],['↩ رد',()=>{reply=m;bar()}],['📋 نسخ',()=>navigator.clipboard&&navigator.clipboard.writeText(m.body||'')],['↪ تحويل',()=>fwd(m)]);
+  EMOJI.forEach(e=>0);it.push(['😀 تفاعل',()=>emojiPick(id)],['↩ رد',()=>{reply=m;bar()}],['📋 نسخ',()=>navigator.clipboard&&navigator.clipboard.writeText(m.kind==='enc'?(dec[m.id]||''):(m.body||''))]);if(m.kind!=='enc')it.push(['↪ تحويل',()=>fwd(m)]);
   if(!mine)it.push(['⚠ إبلاغ',()=>report(m)],['🚫 حظر',()=>blockUser(m.sender_id)]);
   if(adm||cur.chat_type==='dm')it.push([m.pinned?'إلغاء التثبيت':'📌 تثبيت',()=>SB.rpc('pin_message',{p_msg:id,p_pin:!m.pinned})]);
   if(mine&&m.kind==='text')it.push(['✏ تعديل',()=>{editing=m;$('#tx').value=m.body;bar();$('#tx').focus()}]);
@@ -140,9 +141,10 @@ function bar(){$('#rb').innerHTML=reply?`<div class="bar"><span>↩ ${esc(mtxt(r
   const x=$('#x');if(x)x.onclick=()=>{reply=null;editing=null;$('#tx').value='';bar()}}
 async function send(){const tx=$('#tx'),body=tx.value.trim();if(!body)return;
   if(editing){const {error}=await SB.from('messages').update({body,edited_at:new Date().toISOString()}).eq('id',editing.id);if(error)return toast(errAr(error));editing=null}
+  else if(secretIds.has(cur.chat_id)){let eb;try{eb=await encMsg(body)}catch(e){return toast(e.message||'فشل التشفير')}const {data:ins,error}=await SB.from('messages').insert({chat_id:cur.chat_id,sender_id:me.id,body:eb,kind:'enc',reply_to:reply?reply.id:null}).select().single();if(error)return toast(errAr(error));dec[ins.id]=body}
   else{const {error}=await SB.from('messages').insert({chat_id:cur.chat_id,sender_id:me.id,body,reply_to:reply?reply.id:null});if(error)return toast(errAr(error))}
   tx.value='';reply=null;bar()}
-async function upload(file,kind){if(file.size>25*1024*1024)return toast('الملف أكبر من 25MB');toast('بيترفع...');
+async function upload(file,kind){if(file.size>50*1024*1024)return toast('الملف أكبر من 50MB');toast('بيترفع...');
   if(!kind)kind=file.type.startsWith('image/')?'image':'file';if(kind==='image'&&file.type!=='image/gif')file=await shrink(file);
   const path=`${me.id}/${Date.now()}_${(file.name||'f').replace(/[^\w.\-]/g,'_')}`;
   const {error}=await SB.storage.from('media').upload(path,file,{contentType:file.type||'application/octet-stream'});if(error)return toast(errAr(error));
@@ -159,7 +161,7 @@ async function purge(){ // sender deletes own media older than 24h (text stays)
   const lim=new Date(Date.now()-864e5).toISOString();const {data}=await SB.from('messages').select('id,media_path').eq('sender_id',me.id).not('media_path','is',null).eq('media_expired',false).lt('created_at',lim).limit(50);
   if(data&&data.length){await SB.storage.from('media').remove(data.map(d=>d.media_path));await SB.from('messages').update({media_expired:true}).in('id',data.map(d=>d.id))}}
 function subscribe(){initRT();ch=SB.channel('rt').on('postgres_changes',{event:'*',schema:'public',table:'messages'},async p=>{const m=p.new;
-    if(p.eventType==='INSERT'&&cur&&m.chat_id===cur.chat_id){await need([m.sender_id]);if(!msgs.find(x=>x.id===m.id))msgs.push(m);drawMsgs();SB.rpc('mark_read',{p_chat:cur.chat_id})
+    if(p.eventType==='INSERT'&&cur&&m.chat_id===cur.chat_id){await need([m.sender_id]);await decAll([m]);if(!msgs.find(x=>x.id===m.id))msgs.push(m);drawMsgs();SB.rpc('mark_read',{p_chat:cur.chat_id})
       if(m.sender_id!==me.id&&document.hidden&&!pushOn&&Notification.permission==='granted')new Notification(profs[m.sender_id]?.display_name||'Telecord',{body:m.kind==='poll'||m.kind==='sticker'||m.body?mtxt(m):'مرفق'})}
     else if(p.eventType==='UPDATE'&&cur&&m.chat_id===cur.chat_id){const i=msgs.findIndex(x=>x.id===m.id);if(i>=0)msgs[i]=m;drawMsgs(false)}
     loadChats()})
@@ -172,9 +174,9 @@ function subscribe(){initRT();ch=SB.channel('rt').on('postgres_changes',{event:'
 function sheet(html,on){const d=document.createElement('div');d.className='modal';d.innerHTML=`<div class="sheet">${html}</div>`;d.onclick=e=>{if(e.target===d)d.remove()};document.body.appendChild(d);on&&on(d,$('.sheet',d));return d}
 function newSheet(first){sheet(`<h3>جديد</h3><div class="tabs"><button class="on" data-t="dm">رسالة</button><button data-t="group">جروب</button><button data-t="channel">قناة</button><button data-t="join">انضمام</button><button data-t="server">سيرفر</button></div><div id="nb"></div>`,(d,s)=>{
   const tabs=s.querySelectorAll('.tabs button');const show=t=>{tabs.forEach(b=>b.classList.toggle('on',b.dataset.t===t));const nb=$('#nb',s);
-    if(t==='dm'){nb.innerHTML=`<input id="u" placeholder="اسم المستخدم" autocapitalize="none"><div id="res"></div>`;$('#u',s).oninput=async e=>{const v=e.target.value.trim().toLowerCase().replace(/^@/,'');if(v.length<2){$('#res',s).innerHTML='';return}
+    if(t==='dm'){nb.innerHTML=`<input id="u" placeholder="اسم المستخدم" autocapitalize="none"><label class="sub" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="sec" style="width:auto"> 🔒 محادثة سرية (مشفرة)</label><div id="res"></div>`;$('#u',s).oninput=async e=>{const v=e.target.value.trim().toLowerCase().replace(/^@/,'');if(v.length<2){$('#res',s).innerHTML='';return}
       const {data}=await SB.from('profiles').select('*').ilike('username',v+'%').neq('id',me.id).limit(8);$('#res',s).innerHTML=(data||[]).map(p=>`<div class="row" data-id="${p.id}">${av(p.display_name,p.avatar_url)}<div class="col"><div class="nm">${esc(p.display_name)}</div><div class="sub">@${esc(p.username)}</div></div></div>`).join('')||'<div class="sub">مفيش نتيجة</div>';
-      s.querySelectorAll('#res .row').forEach(r=>r.onclick=async()=>{const {data:id,error}=await SB.rpc('start_dm',{other:r.dataset.id});if(error)return toast(errAr(error));d.remove();await loadChats();openChat(id)})}}
+      s.querySelectorAll('#res .row').forEach(r=>r.onclick=async()=>{const sec=$('#sec',s).checked;if(sec){try{await e2eInit()}catch(e){return toast('التشفير مش مدعوم هنا')}}const {data:id,error}=await SB.rpc(sec?'start_secret_dm':'start_dm',{other:r.dataset.id});if(error)return toast(errAr(error));d.remove();await loadChats();openChat(id)})}}
     else if(t==='server'){nb.innerHTML=`<input id="sn" placeholder="اسم السيرفر"><button class="btn" id="ms" style="margin-top:8px">إنشاء سيرفر</button><div class="sub">للانضمام لسيرفر موجود استخدم تبويب انضمام وحط الكود</div>`;
       $('#ms',s).onclick=async()=>{const n=$('#sn',s).value.trim();if(!n)return toast('اكتب اسم');const {data:id,error}=await SB.rpc('create_server',{p_name:n});if(error)return toast(errAr(error));d.remove();await loadServers();await loadChats();srv=id;drawList()}}
     else if(t==='join'){nb.innerHTML=`<input id="c" placeholder="كود الدعوة أو @هاندل" autocapitalize="none"><button class="btn" id="j">انضم</button>`;$('#j',s).onclick=async()=>{let v=$('#c',s).value.trim().replace(/^@/,'').toLowerCase();
@@ -203,10 +205,10 @@ async function infoSheet(){if(!cur)return;const c=cur;let mem=[];
     $('#lv',s).onclick=async()=>{if(!confirm('متأكد؟'))return;const {error}=await SB.rpc('leave_chat',{p_chat:c.chat_id});if(error)return toast(errAr(error));d.remove();app.classList.remove('chat');cur=null;$('#mn').innerHTML='<div class="empty">اختار محادثة</div>';loadChats()};
     const dl=$('#dl',s);if(dl)dl.onclick=async()=>{if(!confirm('حذف نهائي لكل الرسايل؟'))return;const {error}=await SB.rpc('delete_chat',{p_chat:c.chat_id});if(error)return toast(errAr(error));d.remove();app.classList.remove('chat');cur=null;$('#mn').innerHTML='<div class="empty">اختار محادثة</div>';loadChats()}})}
 function meSheet(){const p=me.p;sheet(`<h3>حسابي</h3><div style="text-align:center">${av(p.display_name,p.avatar_url)}</div><input id="dn" value="${esc(p.display_name)}"><input id="bio" placeholder="نبذة" value="${esc(p.bio)}"><input type="file" id="pf" accept="image/*">
-  <div class="sub">@${esc(p.username)}</div><button class="btn" id="sv">حفظ</button><button class="ghost" id="nt">فعّل الإشعارات</button><button class="ghost" id="lgs">${LANG==='en'?'العربية':'English'}</button><button class="ghost" id="lo">تسجيل خروج</button>`,(d,s)=>{
+  <div class="sub">@${esc(p.username)}</div><button class="btn" id="sv">حفظ</button><button class="ghost" id="nt">فعّل الإشعارات</button><button class="ghost" id="lgs">${LANG==='en'?'العربية':'English'}</button><button class="ghost" id="tn">إعداد TURN</button><button class="ghost" id="lo">تسجيل خروج</button>`,(d,s)=>{
   $('#sv',s).onclick=async()=>{let url=p.avatar_url;const f=$('#pf',s).files[0];if(f){const sm=await shrink(f);const path=`${me.id}/avatar_${Date.now()}.jpg`;const {error}=await SB.storage.from('avatars').upload(path,sm,{contentType:'image/jpeg'});if(!error)url=pub('avatars',path)}
     const {data,error}=await SB.from('profiles').update({display_name:$('#dn',s).value.trim()||p.username,bio:$('#bio',s).value,avatar_url:url}).eq('id',me.id).select().single();if(error)return toast(errAr(error));me.p=data;profs[me.id]=data;d.remove();toast('اتحفظ')};
-  $('#lgs',s).onclick=()=>setLang(LANG==='en'?'ar':'en');$('#nt',s).onclick=async()=>{const r=await Notification.requestPermission();if(r!=='granted')return toast('مرفوضة');const ok=await pushSub();toast(ok?'اتفعلت':'الإشعارات والتطبيق مقفول مش مدعومة هنا')};$('#lo',s).onclick=()=>SB.auth.signOut()})}
+  $('#lgs',s).onclick=()=>setLang(LANG==='en'?'ar':'en');$('#nt',s).onclick=async()=>{const r=await Notification.requestPermission();if(r!=='granted')return toast('مرفوضة');const ok=await pushSub();toast(ok?'اتفعلت':'الإشعارات والتطبيق مقفول مش مدعومة هنا')};$('#tn',s).onclick=turnSheet;$('#lo',s).onclick=()=>SB.auth.signOut()})}
 function fwd(m){const list=chats.map(c=>`<div class="row" data-id="${c.chat_id}">${av(cname(c))}<div class="col nm">${esc(cname(c))}</div></div>`).join('');
   sheet(`<h3>حوّل إلى</h3>${list}`,(d,s)=>s.querySelectorAll('.row').forEach(r=>r.onclick=async()=>{const t=chats.find(c=>c.chat_id===r.dataset.id);
     const {error}=await SB.from('messages').insert({chat_id:t.chat_id,sender_id:me.id,body:m.body||'',kind:m.kind==='text'?'text':'text',forwarded_from:profs[m.sender_id]?.display_name||'?'});error?toast(errAr(error)):(toast('اتحولت'),d.remove())}))}
@@ -294,10 +296,10 @@ function callUI(txt,btns){let d=$('#callui');if(!d){d=document.createElement('di
   d.innerHTML=`<div style="width:min(520px,96%);display:flex;flex-direction:column;gap:10px;align-items:center"><div style="font-size:20px">${esc(txt)}</div><div style="position:relative;width:100%"><video id="rv" autoplay playsinline style="width:100%;border-radius:16px;background:#111;max-height:60vh"></video><video id="lv2" autoplay playsinline muted style="position:absolute;bottom:8px;left:8px;width:28%;border-radius:10px"></video></div><div style="display:flex;gap:10px">${btns}</div></div>`;
   if(call){if(call.remote)$('#rv').srcObject=call.remote;if(call.local)$('#lv2').srcObject=call.local}return d}
 const BT=(id,t,bg)=>`<button class="btn sm" id="${id}" style="background:${bg}">${t}</button>`;
-async function mkPC(peer,video){const pc=new RTCPeerConnection(ICE);call.pc=pc;call.remote=new MediaStream();
+async function mkPC(peer,video){const pc=new RTCPeerConnection(iceCfg());call.pc=pc;call.remote=new MediaStream();
   pc.ontrack=e=>{e.streams[0].getTracks().forEach(t=>call.remote.addTrack(t));const r=$('#rv');if(r)r.srcObject=call.remote};
   pc.onicecandidate=e=>{if(e.candidate)sendSig(peer,{type:'ice',cand:e.candidate,id:call.id})};
-  pc.onconnectionstatechange=()=>{if(pc.connectionState==='connected'){call.t0=Date.now();showActive()}if(['failed','closed'].includes(pc.connectionState)&&call)endCall(true)};
+  pc.onconnectionstatechange=()=>{if(pc.connectionState==='connected'){call.t0=Date.now();showActive()}if(pc.connectionState==='disconnected'&&call&&call.pc===pc&&call.out&&!call.rst){call.rst=1;setTimeout(()=>{if(call&&call.pc===pc&&pc.connectionState!=='connected')reoffer()},3000)}if(pc.connectionState==='failed'&&call&&call.pc===pc){if(call.out&&!call.rst){call.rst=1;reoffer()}else setTimeout(()=>{if(call&&call.pc===pc&&pc.connectionState!=='connected')endCall(true)},call.out?8000:12000)}if(pc.connectionState==='closed'&&call&&call.pc===pc)endCall(true)};
   call.local=await navigator.mediaDevices.getUserMedia({audio:true,video:video?{facingMode:'user'}:false});call.local.getTracks().forEach(t=>pc.addTrack(t,call.local))}
 function showActive(){callUI(call.name+' · متصل',BT('mt','🔇','#333')+(call.video?BT('cm','📷','#333'):'')+BT('hg','إنهاء','#e5484d'));
   $('#mt').onclick=()=>{call.local.getAudioTracks().forEach(t=>t.enabled=!t.enabled)};if($('#cm'))$('#cm').onclick=()=>{call.local.getVideoTracks().forEach(t=>t.enabled=!t.enabled)};$('#hg').onclick=()=>endCall()}
@@ -318,6 +320,8 @@ async function onSig(p){
       await call.pc.setRemoteDescription(call.offer);for(const c of call.cands)await call.pc.addIceCandidate(c);call.cands=null;
       const an=await call.pc.createAnswer();await call.pc.setLocalDescription(an);sendSig(call.peer,{type:'answer',id:call.id,sdp:an});showActive()}}
   else if(!call||p.id!==call.id)return;
+  else if(p.type==='reoffer'){if(!call.pc)return;await call.pc.setRemoteDescription(p.sdp);const an=await call.pc.createAnswer();await call.pc.setLocalDescription(an);sendSig(call.peer,{type:'reanswer',id:call.id,sdp:an})}
+  else if(p.type==='reanswer'){if(call.pc&&call.pc.signalingState==='have-local-offer')await call.pc.setRemoteDescription(p.sdp)}
   else if(p.type==='answer'){clearTimeout(call.timer);await call.pc.setRemoteDescription(p.sdp);for(const c of call.cands||[])await call.pc.addIceCandidate(c);call.cands=null}
   else if(p.type==='ice'){if(call.pc&&call.pc.remoteDescription)call.pc.addIceCandidate(p.cand).catch(()=>{});else (call.cands=call.cands||[]).push(p.cand)}
   else if(p.type==='decline'){toast('الطرف التاني رفض');cleanup()}
@@ -325,7 +329,7 @@ async function onSig(p){
 function endCall(silent){if(call&&!silent)sendSig(call.peer,{type:'end',id:call.id});cleanup()}
 function cleanup(){if(!call)return;clearTimeout(call.timer);try{call.local&&call.local.getTracks().forEach(t=>t.stop())}catch(e){}try{call.pc&&call.pc.close()}catch(e){}call=null;const d=$('#callui');if(d)d.remove()}
 /* ===== build 4: polls, stickers, scheduled, folders, voice rooms ===== */
-function mtxt(m){if(m.kind==='poll'){try{return '📊 '+JSON.parse(m.body).q}catch(e){return '📊'}}return m.kind==='sticker'?m.body:(m.body||m.kind)}
+function mtxt(m){if(m.kind==='enc')return dec[m.id]||'🔒';if(m.kind==='poll'){try{return '📊 '+JSON.parse(m.body).q}catch(e){return '📊'}}return m.kind==='sticker'?m.body:(m.body||m.kind)}
 function pollHTML(m){let d;try{d=JSON.parse(m.body)}catch(e){return ''}const v=votes[m.id]||[],tot=v.length;
  return `<div class="poll"><b>📊 ${esc(d.q)}</b>${d.o.map((o,i)=>{const n=v.filter(x=>x.opt===i).length,mine=v.some(x=>x.opt===i&&x.user_id===me.id),pc=tot?Math.round(n*100/tot):0;
  return `<button class="pv ${mine?'on':''}" data-m="${m.id}" data-i="${i}"><i style="width:${pc}%"></i><span>${esc(o)}</span><em>${n}</em></button>`}).join('')}<div class="sub">${tot} ${LANG==='en'?'votes':'صوت'}</div></div>`}
@@ -371,26 +375,26 @@ function vcGrid(){let g=$('#vcgrid');if(!vc){if(g)g.remove();return}if(!g){g=doc
   const n=g.querySelectorAll('.vt:not([hidden])').length;g.style.display=n?'grid':'none';g.dataset.n=n;return g}
 function vcTile(key,stream,local){const g=vcGrid();let t=g.querySelector(`[data-k="${key}"]`);if(!t){t=document.createElement('div');t.className='vt';t.dataset.k=key;t.innerHTML='<video autoplay playsinline></video>';g.appendChild(t)}const v=t.firstChild;v.muted=!!local;v.srcObject=stream;v.play&&v.play().catch(()=>{});t.hidden=false;vcGrid();return t}
 function vcTileHide(key){const g=$('#vcgrid');if(!g)return;const t=g.querySelector(`[data-k="${key}"]`);if(t){t.hidden=true;vcGrid()}}
-function vcPeer(u){if(vc.peers[u])return vc.peers[u];const pc=new RTCPeerConnection(ICE),o={pc,cands:[],making:false,ignore:false};vc.peers[u]=o;vc.stream.getTracks().forEach(t=>pc.addTrack(t,vc.stream));
+function vcPeer(u){if(vc.peers[u])return vc.peers[u];const pc=new RTCPeerConnection(iceCfg()),o={pc,cands:[],making:false,ignore:false};vc.peers[u]=o;vc.stream.getTracks().forEach(t=>pc.addTrack(t,vc.stream));
   if(vc.vtrack)o.vs=pc.addTrack(vc.vtrack,vc.vstream);
   pc.onnegotiationneeded=async()=>{try{o.making=true;await pc.setLocalDescription();vcSend(u,{type:'desc',desc:pc.localDescription})}catch(e){}finally{o.making=false}};
   pc.onicecandidate=e=>{if(e.candidate)vcSend(u,{type:'ice',cand:e.candidate})};
   pc.ontrack=e=>{if(e.track.kind==='audio'){let a=o.audio;if(!a){a=o.audio=document.createElement('audio');a.autoplay=true;a.playsInline=true;a.dataset.u=u;document.body.appendChild(a)}a.srcObject=new MediaStream([e.track]);a.play&&a.play().catch(()=>{})}
     else{const k=u+':'+e.track.id,ms=new MediaStream([e.track]);vcTile(k,ms,false);e.track.onmute=()=>vcTileHide(k);e.track.onunmute=()=>vcTile(k,ms,false);e.track.onended=()=>vcTileHide(k)}};
-  pc.onconnectionstatechange=()=>{if(['failed','closed'].includes(pc.connectionState))dropPeer(u)};return o}
+  pc.onconnectionstatechange=()=>{if(pc.connectionState==='disconnected'){clearTimeout(o.rt);o.rt=setTimeout(()=>{if(pc.connectionState==='disconnected'){try{pc.restartIce()}catch(e){}}},4000)}if(pc.connectionState==='failed'&&!o.rs){o.rs=1;try{pc.restartIce()}catch(e){}setTimeout(()=>{if(vc&&vc.peers[u]===o&&pc.connectionState==='failed')dropPeer(u)},8000);return}if(pc.connectionState==='closed')dropPeer(u)};return o}
 function dropPeer(u){const o=vc&&vc.peers[u];if(!o)return;try{o.pc.close()}catch(e){}if(o.audio)o.audio.remove();const g=$('#vcgrid');if(g)g.querySelectorAll('.vt').forEach(t=>{if(t.dataset.k.startsWith(u+':'))t.remove()});delete vc.peers[u];vcGrid()}
 async function vcSig(p){if(!vc||p.to!==me.id)return;const u=p.from;
   if(p.type==='desc'){const o=vc.peers[u]||vcPeer(u),pc=o.pc,polite=me.id<u,d=p.desc;const coll=d.type==='offer'&&(o.making||pc.signalingState!=='stable');o.ignore=!polite&&coll;if(o.ignore)return;
     try{await pc.setRemoteDescription(d);for(const c of o.cands.splice(0))pc.addIceCandidate(c).catch(()=>{});if(d.type==='offer'){await pc.setLocalDescription();vcSend(u,{type:'desc',desc:pc.localDescription})}}catch(e){}}
   else if(p.type==='ice'){const o=vc.peers[u]||vcPeer(u);if(o.ignore)return;if(o.pc.remoteDescription)o.pc.addIceCandidate(p.cand).catch(()=>{});else o.cands.push(p.cand)}}
 async function vcSync(){if(!vc)return;const ids=Object.keys(vc.ch.presenceState());
-  if(!vc.joined){if(ids.length>6){toast('الغرفة مليانة (6 أقصى حاجة)');return leaveVoice()}vc.joined=1}
+  if(!vc.joined){if(ids.length>8){toast('الغرفة مليانة (8 أقصى حاجة)');return leaveVoice()}vc.joined=1}
   await need(ids);if(!vc)return;for(const u in vc.peers)if(!ids.includes(u))dropPeer(u);
-  for(const u of ids){if(u!==me.id&&!vc.peers[u])vcPeer(u)}vcUI()}
+  for(const u of ids){if(u!==me.id&&!vc.peers[u])vcPeer(u)}vcBR();vcUI()}
 async function setVideo(kind){if(!vc)return;const had=vc.vsrc;
   if(vc.vtrack){for(const u in vc.peers){const o=vc.peers[u];if(o.vs){try{o.pc.removeTrack(o.vs)}catch(e){}o.vs=null}}vc.vtrack.stop();vc.vtrack=null;vc.vstream=null;vc.vsrc=null;vcTileHide('me');const g=$('#vcgrid');const t=g&&g.querySelector('[data-k="me"]');if(t)t.remove();vcGrid()}
   if(had===kind){vcUI();return}
-  if(Object.keys(vc.ch.presenceState()).length>4)return toast('الفيديو لحد 4 أشخاص بس'),vcUI();
+  if(Object.keys(vc.ch.presenceState()).length>5)return toast('الفيديو لحد 5 أشخاص بس'),vcUI();
   try{const st=kind==='cam'?await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:24}}}):await navigator.mediaDevices.getDisplayMedia({video:true});
     const tr=st.getVideoTracks()[0];vc.vtrack=tr;vc.vstream=st;vc.vsrc=kind;tr.onended=()=>{if(vc&&vc.vtrack===tr)setVideo(kind)};
     for(const u in vc.peers){vc.peers[u].vs=vc.peers[u].pc.addTrack(tr,st)}vcTile('me',st,true)}catch(e){toast('مقدرتش أشغل الكاميرا/الشاشة')}vcUI()}
@@ -401,3 +405,32 @@ async function joinVoice(){if(vc||call)return toast('فيه مكالمة شغا�
 function leaveVoice(){if(!vc)return;const v=vc;vc=null;for(const u in v.peers){try{v.peers[u].pc.close()}catch(e){}if(v.peers[u].audio)v.peers[u].audio.remove()}try{v.stream.getTracks().forEach(t=>t.stop())}catch(e){}try{v.ch.untrack();SB.removeChannel(v.ch)}catch(e){}try{v.vtrack&&v.vtrack.stop()}catch(e){}const d=$('#vcbar');if(d)d.remove();const g=$('#vcgrid');if(g)g.remove();const b=$('#vcb');if(b)b.style.color=''}
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 boot();
+
+/* ===== build 6: secret chats (E2E), call reliability ===== */
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))),ub64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+const jwkPub=j=>({kty:j.kty,crv:j.crv,x:j.x,y:j.y}),pubStr=j=>JSON.stringify(jwkPub(j));
+let e2eK=null;
+async function e2eInit(){if(e2eK)return e2eK;if(!crypto.subtle)throw new Error('no crypto');const key='e2ek:'+me.id;let st=null;try{st=JSON.parse(localStorage.getItem(key))}catch(e){}
+  if(!st){const kp=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveKey']);st={priv:await crypto.subtle.exportKey('jwk',kp.privateKey),pub:jwkPub(await crypto.subtle.exportKey('jwk',kp.publicKey))};localStorage.setItem(key,JSON.stringify(st))}
+  const priv=await crypto.subtle.importKey('jwk',st.priv,{name:'ECDH',namedCurve:'P-256'},false,['deriveKey']);
+  e2eK={priv,pub:st.pub,pubS:pubStr(st.pub)};
+  if(!me.p.e2e_pub||pubStr(me.p.e2e_pub)!==e2eK.pubS){const {error}=await SB.from('profiles').update({e2e_pub:e2eK.pub}).eq('id',me.id);if(!error)me.p.e2e_pub=e2eK.pub}
+  return e2eK}
+async function aesFor(otherPubJwk){const k=await e2eInit();const op=await crypto.subtle.importKey('jwk',jwkPub(otherPubJwk),{name:'ECDH',namedCurve:'P-256'},false,[]);
+  return crypto.subtle.deriveKey({name:'ECDH',public:op},k.priv,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function peerPub(uid){await need([uid]);const {data}=await SB.from('profiles').select('e2e_pub').eq('id',uid).single();const pub=data&&data.e2e_pub;if(!pub)throw new Error('الطرف التاني لسه ما فتحش التطبيق بالنسخة الجديدة');
+  const sk='peer:'+me.id+':'+uid,old=localStorage.getItem(sk),now=pubStr(pub);if(!old)localStorage.setItem(sk,now);else if(old!==now&&!confirm('⚠ مفتاح التشفير بتاع الطرف التاني اتغيّر (جهاز جديد؟). تكمّل؟')) throw new Error('اتلغى');else localStorage.setItem(sk,now);return pub}
+async function encMsg(text){if(text.length>1500)throw new Error('الرسالة السرية لحد 1500 حرف');const k=await e2eInit();const pub=await peerPub(cur.other_id);const key=await aesFor(pub);
+  const iv=crypto.getRandomValues(new Uint8Array(12));const c=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(text));
+  return JSON.stringify({v:1,iv:b64(iv),c:b64(c),s:k.pub,r:pub})}
+async function decAll(arr){for(const m of arr){if(m.kind!=='enc'||dec[m.id]!==undefined)continue;try{const k=await e2eInit();const o=JSON.parse(m.body);const mineMsg=m.sender_id===me.id;const other=mineMsg?o.r:o.s;
+    if(!mineMsg&&pubStr(o.r)!==k.pubS)throw 0;if(mineMsg&&pubStr(o.s)!==k.pubS)throw 0;
+    const key=await aesFor(other);dec[m.id]=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(o.iv)},key,ub64(o.c)))}catch(e){dec[m.id]=null}}}
+async function fpOf(a,b){const x=[pubStr(a),pubStr(b)].sort().join('|');const h=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(x)));return [...h.slice(0,10)].map(v=>String(v).padStart(3,'0')).join(' ')}
+async function secretBanner(){try{const k=await e2eInit();const pub=await peerPub(cur.other_id);const fp=await fpOf(k.pub,pub);secBar=`<div class="bar">🔒 مشفّرة من طرف لطرف. رقم الأمان: <span dir="ltr">${fp.slice(0,23)}</span></div>`}catch(e){secBar=`<div class="bar">🔒 ${esc(e.message||'')}</div>`}const pn=$('#pin');if(pn&&!msgs.some(m=>m.pinned&&!m.deleted))pn.innerHTML=secBar}
+function iceCfg(){const s=[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun.cloudflare.com:3478','stun:global.stun.twilio.com:3478']},{urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turns:openrelay.metered.ca:443?transport=tcp','turn:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}];
+  try{const t=JSON.parse(localStorage.getItem('turn')||'null');if(t&&t.urls)s.push(t)}catch(e){}return {iceServers:s,iceCandidatePoolSize:4}}
+async function reoffer(){if(!call||!call.pc)return;try{const o=await call.pc.createOffer({iceRestart:true});await call.pc.setLocalDescription(o);sendSig(call.peer,{type:'reoffer',id:call.id,sdp:o})}catch(e){}}
+function vcBR(){if(!vc)return;const n=Math.max(1,Object.keys(vc.peers).length);for(const u in vc.peers){const o=vc.peers[u];if(!o.vs)continue;try{const sn=o.vs.sender||o.vs,pr=sn.getParameters();if(!pr.encodings||!pr.encodings.length)pr.encodings=[{}];pr.encodings[0].maxBitrate=Math.round(1500000/n);sn.setParameters(pr).catch(()=>{})}catch(e){}}}
+function turnSheet(){const cur0=localStorage.getItem('turn')||'';const v=prompt('سيرفر TURN مجاني خاص بيك (اختياري). اكتب JSON: {"urls":"turn:host:443","username":"..","credential":".."} أو سيبه فاضي للمسح:',cur0);if(v===null)return;if(!v.trim()){localStorage.removeItem('turn');return toast('اتمسح')}try{const t=JSON.parse(v);if(!t.urls)throw 0;localStorage.setItem('turn',JSON.stringify(t));toast('اتحفظ')}catch(e){toast('صيغة غلط')}}
+Object.assign(EN,{'محادثة سرية (مشفرة)':'Secret chat (encrypted)','رسالة سرية':'Secret message','الملف أكبر من 50MB':'File is larger than 50MB','الغرفة مليانة (8 أقصى حاجة)':'Room is full (max 8)','الفيديو لحد 5 أشخاص بس':'Video is limited to 5 people','التشفير مش مدعوم هنا':'Encryption not supported here','الرسالة السرية لحد 1500 حرف':'Secret messages are limited to 1500 characters','فشل التشفير':'Encryption failed','الطرف التاني لسه ما فتحش التطبيق بالنسخة الجديدة':'The other person has not opened the new version yet','مش قادر أفك التشفير (جهاز تاني؟)':'Cannot decrypt (another device?)','صيغة غلط':'Invalid format','إعداد TURN':'TURN setup'});
