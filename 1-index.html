@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#5b6cff"><link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-192.png">
+<title>Telecord</title>
+<style>
+:root{--bg:#0f1220;--p:#171b2e;--p2:#1f2440;--t:#eef0ff;--m:#8e94b8;--a:#5b6cff;--a2:#8b5cf6;--me:#4a5af0;--r:16px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--t);font-family:system-ui,"Segoe UI",Tahoma,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input,textarea{font:inherit;color:var(--t);background:var(--p2);border:1px solid #2c3254;border-radius:12px;padding:12px 14px;width:100%;outline:none}
+input:focus,textarea:focus{border-color:var(--a)}
+.btn{background:linear-gradient(135deg,var(--a),var(--a2));padding:12px 18px;border-radius:12px;font-weight:600;width:100%}
+.btn.sm{width:auto;padding:8px 14px}.ghost{color:var(--m)}
+#app{height:100%;display:flex}
+.side{width:100%;max-width:380px;background:var(--p);display:flex;flex-direction:column;border-inline-end:1px solid #232846}
+.main{flex:1;display:none;flex-direction:column;min-width:0;background:var(--bg)}
+@media(min-width:760px){.main{display:flex}}
+@media(max-width:759px){.side{max-width:none}#app.chat .side{display:none}#app.chat .main{display:flex}}
+.top{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--p);border-bottom:1px solid #232846}
+.top h2{margin:0;font-size:17px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ic{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:18px}.ic:hover{background:var(--p2)}
+.list{overflow:auto;flex:1}
+.row{display:flex;gap:12px;padding:12px 14px;align-items:center;cursor:pointer}.row:hover,.row.on{background:var(--p2)}
+.av{width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,var(--a),var(--a2));display:grid;place-items:center;font-weight:700;flex:none;overflow:hidden}
+.av img{width:100%;height:100%;object-fit:cover}
+.col{flex:1;min-width:0}.nm{font-weight:600;display:flex;justify-content:space-between;gap:8px}
+.sub{color:var(--m);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bd{background:var(--a);border-radius:10px;padding:1px 7px;font-size:12px}
+.msgs{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:4px}
+.b{max-width:80%;padding:8px 12px;border-radius:var(--r);background:var(--p2);align-self:flex-start;word-break:break-word;white-space:pre-wrap;position:relative}
+.b.me{background:var(--me);align-self:flex-end}
+.b .who{font-size:12px;color:#aab3ff;font-weight:600}.b .tm{font-size:10px;color:#ffffff99;margin-inline-start:8px}
+.b .rp{border-inline-start:3px solid var(--a2);padding:2px 8px;margin-bottom:4px;font-size:12px;color:#cfd3ff;opacity:.85}
+.b img.m{max-width:100%;border-radius:10px;display:block}.b.del{opacity:.5;font-style:italic}
+.rx{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}.rx span{background:#0003;border-radius:10px;padding:1px 8px;font-size:13px;cursor:pointer}.rx span.mine{outline:1px solid #fff8}
+.comp{display:flex;gap:8px;padding:10px;background:var(--p);align-items:flex-end}
+.comp textarea{resize:none;max-height:120px;height:44px}
+.bar{padding:6px 12px;background:var(--p2);font-size:13px;display:flex;justify-content:space-between}
+.empty{margin:auto;color:var(--m);text-align:center}
+.auth{margin:auto;width:min(380px,92%);display:flex;flex-direction:column;gap:12px;text-align:center}
+.auth h1{font-size:34px;margin:0;background:linear-gradient(135deg,#8fa0ff,#c4a7ff);-webkit-background-clip:text;color:transparent}
+.err{color:#ff8a8a;font-size:14px;min-height:18px}
+.modal{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:9}
+.sheet{background:var(--p);border-radius:20px;padding:18px;width:min(420px,94%);max-height:86%;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.sheet h3{margin:0}.tabs{display:flex;gap:6px}.tabs button{flex:1;padding:8px;border-radius:10px;background:var(--p2)}.tabs .on{background:var(--a)}
+.menu{position:fixed;background:var(--p);border:1px solid #2c3254;border-radius:12px;z-index:10;overflow:hidden;min-width:170px}
+.menu div{padding:11px 16px;cursor:pointer}.menu div:hover{background:var(--p2)}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#000c;padding:10px 18px;border-radius:20px;z-index:20}
+</style></head><body><div id="app"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="app.js"></script></body></html>
