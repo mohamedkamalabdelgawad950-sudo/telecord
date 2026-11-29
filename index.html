@@ -3,11 +3,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1e1f22"><link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap">
 <title>Telecord</title>
 <style>
 :root{--rail:#1e1f22;--side:#2b2d31;--bg:#313338;--in:#383a40;--t:#f2f3f5;--m:#949ba4;--a:#5865f2;--g:#23a559;--hov:#35373c}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--rail);color:var(--t);font-family:"gg sans","Noto Sans","Segoe UI",system-ui,Tahoma,sans-serif;overflow:hidden}
+html,body{margin:0;height:100%;background:var(--rail);color:var(--t);font-family:"gg sans","Inter","Noto Sans Arabic","Noto Sans","Segoe UI",system-ui,Tahoma,sans-serif;overflow:hidden}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 input,textarea{font:inherit;color:var(--t);background:var(--in);border:0;border-radius:8px;padding:11px 12px;width:100%;outline:none}
 input:focus,textarea:focus{box-shadow:0 0 0 2px var(--a)}
@@ -72,6 +73,45 @@ html[dir=rtl] .pv i{inset:0 0 0 auto}
 #vcbar .vp{display:flex;gap:2px}#vcbar .vp .av{width:24px;height:24px;font-size:11px}
 #vcgrid{position:fixed;top:52px;left:8px;right:8px;z-index:55;display:none;grid-template-columns:1fr 1fr;gap:6px;max-height:55vh;pointer-events:none}.vt{background:#000;border-radius:10px;overflow:hidden;min-height:90px;border:1px solid #333;pointer-events:auto}.vt[hidden]{display:none}.vt video{width:100%;height:100%;max-height:26vh;object-fit:contain;display:block}#vcgrid[data-n="1"]{grid-template-columns:1fr}
 #vcbar{flex-wrap:wrap;justify-content:center;width:calc(100vw - 16px)}#vcbar>span:first-child{white-space:nowrap}#vcbar .btn.sm{padding:6px 10px}
+
+/* build 7: Discord layout */
+.main{position:relative}
+#upn{flex:none;background:#232428}
+.up{display:flex;align-items:center;gap:4px;padding:0 8px;height:52px}
+.up .col{padding:0 4px}.up .nm{font-size:14px;font-weight:600}.up .sub{font-size:12px}
+.up .av{width:32px;height:32px;font-size:13px}
+.avw{position:relative;flex:none}.dot{position:absolute;right:-2px;bottom:-2px;width:11px;height:11px;border-radius:50%;background:#23a559;border:2.5px solid #232428;display:block}.dot.gr{background:#80848e}
+.ic.off{color:#f23f42}
+.vcp{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-bottom:1px solid #1e1f22}
+.side .top{height:48px;box-shadow:0 1px 0 #00000033;border-bottom:1px solid #1f2023}
+.side .top h2{font-size:16px;font-weight:700}
+.top .hh{color:var(--m);font-weight:400;margin-inline-end:4px}
+.top svg{display:block}
+#tabbar{display:none}
+.row{border-radius:4px;padding:6px 8px}.row.on{background:#404249}
+.cat{font-size:12px;padding:16px 8px 4px;letter-spacing:.02em}
+.b{padding:2px 16px 2px 16px}.b:hover{background:#2e3035}
+.b .av{width:40px;height:40px}.mc{font-size:15.5px;line-height:1.375}.who{font-size:16px}
+.act{position:absolute;top:-16px;right:14px;display:none;background:var(--bg);border:1px solid #26272b;border-radius:8px;box-shadow:0 2px 8px #0006;z-index:2;padding:2px}
+.act button{width:30px;height:28px;border-radius:6px;font-size:15px;color:var(--m)}.act button:hover{background:var(--hov);color:var(--t)}
+@media(hover:hover){.b:hover .act{display:flex}}
+.comp{padding:0 16px 24px}.comp .box{border-radius:8px;background:#383a40;padding:0 6px}
+#memp{display:none}
+#mn.mem #memp{display:block;position:absolute;top:48px;bottom:0;right:0;width:min(264px,80vw);background:var(--side);overflow:auto;z-index:6;padding:4px 8px 12px;box-shadow:-4px 0 12px #0006}
+.mrow{display:flex;align-items:center;gap:10px;padding:5px 8px;border-radius:4px}.mrow:hover{background:var(--hov)}.mrow.off{opacity:.5}.mrow .av{width:32px;height:32px;font-size:13px}
+.mrow .dot{border-color:var(--side)}
+@media(min-width:1000px){#mn.mem .msgs,#mn.mem #cp,#mn.mem #rb,#mn.mem #pin{margin-right:264px}#mn.mem #memp{box-shadow:none}}
+@media(max-width:759px){
+ #tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc(56px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:#232428;border-top:1px solid #1a1b1e;z-index:8}
+ #app.chat #tabbar{display:none}
+ #tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--m);position:relative}
+ #tabbar button.on{color:#fff}#tabbar button.on svg{color:#fff}
+ #tabbar .bd{position:absolute;top:5px;left:calc(50% + 6px)}
+ #app:not(.chat) #rail,#app:not(.chat) .side{padding-bottom:calc(56px + env(safe-area-inset-bottom))}
+ #rail{width:72px}
+ .side{border-top-left-radius:0}
+}
+@media(min-width:760px){#bk{display:none}}
 </style></head><body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="app.js"></script></body></html>
