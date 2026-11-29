@@ -36,8 +36,8 @@ function authView(mode='in'){
       boot()}catch(e){er.textContent=errAr(e)}}
 }
 function shell(){
-  app.innerHTML=`<div class="side"><div class="top"><h2>Telecord</h2><button class="ic" id="bn" title="جديد">＋</button><button class="ic" id="bm" title="حسابي">☰</button></div>
-  <div id="sv" style="display:flex;gap:8px;padding:8px 12px 0;overflow:auto"></div><div style="padding:8px 12px"><input id="sq" placeholder="بحث..."></div><div class="list" id="cl"></div></div>
+  app.innerHTML=`<div id="rail"></div><div class="side"><div class="top"><h2 id="sht">Telecord</h2><button class="ic" id="bn" title="جديد">＋</button><button class="ic" id="bm" title="حسابي">⚙</button></div>
+  <div style="padding:8px"><input id="sq" dir="auto" placeholder="بحث..."></div><div class="list" id="cl"></div></div>
   <div class="main" id="mn"><div class="empty">اختار محادثة أو ابدأ واحدة جديدة 💬</div></div>`;
   $('#bn').onclick=newSheet;$('#bm').onclick=meSheet;$('#sq').oninput=e=>{q=e.target.value.toLowerCase();drawList()};
 }
@@ -46,20 +46,20 @@ const cname=c=>c.chat_type==='dm'?(c.other_name||c.other_username):c.chat_type==
 function drawList(){const l=$('#cl');if(!l)return;drawSrv();
   if(srv)return drawChannels(l);
   const arr=chats.filter(c=>c.chat_type!=='text').filter(c=>!q||(cname(c)||'').toLowerCase().includes(q)).sort((a,b)=>new Date(b.last_at||0)-new Date(a.last_at||0));
-  l.innerHTML=arr.length?arr.map(c=>`<div class="row ${cur&&cur.chat_id===c.chat_id?'on':''}" data-id="${c.chat_id}">${av(cname(c),c.chat_type==='dm'?c.other_avatar:c.chat_avatar)}
-  <div class="col"><div class="nm"><span>${c.chat_type==='channel'?'📢 ':c.chat_type==='group'?'👥 ':''}${esc(cname(c))}</span><span class="sub">${c.last_at?tm(c.last_at):''}</span></div>
-  <div class="nm"><span class="sub">${c.last_deleted?'رسالة محذوفة':esc(previewOf(c))}</span>${c.unread>0&&!c.muted?`<span class="bd">${c.unread}</span>`:''}</div></div></div>`).join(''):'<div class="empty" style="padding:30px">مفيش محادثات لسه. دوس ＋</div>';
+  l.innerHTML=arr.length?'<div class="cat">الرسائل</div>'+arr.map(c=>`<div class="row ${cur&&cur.chat_id===c.chat_id?'on':''}" data-id="${c.chat_id}">${av(cname(c),c.chat_type==='dm'?c.other_avatar:c.chat_avatar)}
+  <div class="col"><div class="nm"><span>${c.chat_type==='channel'?'📢 ':c.chat_type==='group'?'👥 ':''}${esc(cname(c))}</span>${c.unread>0&&!c.muted?`<span class="bd">${c.unread}</span>`:''}</div>
+  <div class="sub">${c.last_deleted?'رسالة محذوفة':esc(previewOf(c))}</div></div></div>`).join(''):'<div class="empty" style="padding:30px">مفيش محادثات لسه. دوس ＋</div>';
   l.querySelectorAll('.row').forEach(r=>r.onclick=()=>openChat(r.dataset.id))}
 const previewOf=c=>c.last_kind==='image'?'🖼 صورة':c.last_kind==='voice'?'🎤 رسالة صوتية':c.last_kind==='file'?'📎 ملف':(c.last_body||'');
 async function openChat(id){cur=chats.find(c=>c.chat_id===id);if(!cur)return;reply=null;editing=null;app.classList.add('chat');
-  $('#mn').innerHTML=`<div class="top"><button class="ic" id="bk">➜</button>${av(cname(cur),cur.chat_type==='dm'?cur.other_avatar:cur.chat_avatar)}<h2 id="ct" style="cursor:pointer">${esc(cname(cur))}<div class="sub" id="cs"></div></h2>${cur.chat_type==='dm'?'<button class="ic" id="cv">🎥</button><button class="ic" id="ca2">📞</button>':''}<button class="ic" id="bs">🔍</button></div>
+  $('#mn').innerHTML=`<div class="top"><button class="ic" id="bk">←</button><h2 id="ct" style="cursor:pointer">${esc(cname(cur))}<div class="sub" id="cs"></div></h2>${cur.chat_type==='dm'?'<button class="ic" id="cv">🎥</button><button class="ic" id="ca2">📞</button>':''}<button class="ic" id="bs">🔍</button></div>
   <div id="pin"></div><div class="msgs" id="ms"></div><div id="rb"></div><div id="cp"></div>`;
   $('#bk').onclick=()=>{app.classList.remove('chat');cur=null;drawList()};$('#ct').onclick=cur.chat_type==='text'?()=>srvSheet(sch.find(x=>x.id===cur.chat_id)?.server_id):infoSheet;
   if($('#ca2')){$('#ca2').onclick=()=>startCall(false);$('#cv').onclick=()=>startCall(true)}
   $('#bs').onclick=()=>{const t=prompt('دوّر في الرسايل:');if(t!==null){msgs_filter=t.toLowerCase();drawMsgs()}};msgs_filter='';
   const canPost=cur.chat_type==='text'?canPostText(cur.chat_id):(cur.chat_type!=='channel'||['owner','admin'].includes(cur.my_role));
   $('#cs').textContent=cur.chat_type==='dm'?(online.has(cur.other_id)?'🟢 متصل':'@'+cur.other_username):cur.chat_type==='text'?('# '+(srvs.find(x=>x.id===sch.find(y=>y.id===cur.chat_id)?.server_id)?.name||'')):(cur.member_count+' عضو');
-  $('#cp').innerHTML=canPost?`<div class="comp"><button class="ic" id="at">📎</button><textarea id="tx" placeholder="اكتب رسالة..." rows="1"></textarea><button class="ic" id="mic">🎤</button><button class="btn sm" id="sd">إرسال</button></div><input type="file" id="fl" hidden>`:`<div class="bar" style="justify-content:center">القناة دي للمشرفين بس</div>`;
+  $('#cp').innerHTML=canPost?`<div class="comp"><div class="box"><button class="ic" id="at">＋</button><textarea id="tx" dir="auto" placeholder="اكتب رسالة..." rows="1"></textarea><button class="ic" id="mic">🎤</button><button class="ic" id="sd" style="color:var(--a)">➤</button></div></div><input type="file" id="fl" hidden>`:`<div class="bar" style="justify-content:center">القناة دي للمشرفين بس</div>`;
   if(canPost){$('#sd').onclick=send;$('#tx').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&innerWidth>760){e.preventDefault();send()}};
     $('#tx').oninput=()=>sendTyping();$('#at').onclick=()=>$('#fl').click();$('#fl').onchange=e=>{if(e.target.files[0])upload(e.target.files[0])};$('#mic').onclick=rec}
   const {data}=await SB.from('messages').select('*').eq('chat_id',id).order('created_at',{ascending:false}).limit(150);msgs=(data||[]).reverse();
@@ -68,20 +68,23 @@ async function openChat(id){cur=chats.find(c=>c.chat_id===id);if(!cur)return;rep
 let msgs_filter='';
 const addR=r=>{(reacts[r.message_id]=reacts[r.message_id]||[]).push(r)};
 async function need(ids){const m=[...new Set(ids)].filter(i=>!profs[i]);if(!m.length)return;const {data}=await SB.from('profiles').select('*').in('id',m);(data||[]).forEach(p=>profs[p.id]=p)}
-function msgHTML(m){const mine=m.sender_id===me.id,p=profs[m.sender_id]||{};if(blocked.has(m.sender_id))return '';
+function msgHTML(m,prev){const mine=m.sender_id===me.id,p=profs[m.sender_id]||{};if(blocked.has(m.sender_id))return '';
   const rp=m.reply_to?msgs.find(x=>x.id===m.reply_to):null;let body='';
   if(m.deleted)body='🚫 الرسالة اتمسحت';else{
     if(m.kind==='image')body+=m.media_expired?'<i>🖼 الصورة اتحذفت من السيرفر</i>':`<img class="m" src="${esc(pub('media',m.media_path))}" loading="lazy">`;
     else if(m.kind==='voice')body+=m.media_expired?'<i>🎤 اتحذفت</i>':`<audio controls src="${esc(pub('media',m.media_path))}"></audio>`;
-    else if(m.kind==='file')body+=m.media_expired?'<i>📎 الملف اتحذف</i>':`<a href="${esc(pub('media',m.media_path))}" target="_blank" style="color:#fff">📎 ${esc(m.media_name)}</a>`;
-    if(m.body)body+=(body?'<br>':'')+esc(m.body).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" style="color:#cfe">$1</a>')}
+    else if(m.kind==='file')body+=m.media_expired?'<i>📎 الملف اتحذف</i>':`<a href="${esc(pub('media',m.media_path))}" target="_blank" style="color:#00a8fc">📎 ${esc(m.media_name)}</a>`;
+    if(m.body)body+=(body?'<br>':'')+esc(m.body).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" style="color:#00a8fc">$1</a>')}
   const rs=(reacts[m.id]||[]).reduce((a,r)=>{(a[r.emoji]=a[r.emoji]||[]).push(r.user_id);return a},{});
-  return `<div class="b ${mine?'me':''} ${m.deleted?'del':''}" data-id="${m.id}">${!mine&&cur.chat_type!=='dm'?`<div class="who">${esc(p.display_name||p.username||'')}</div>`:''}
+  const first=!prev||prev.sender_id!==m.sender_id||new Date(m.created_at)-new Date(prev.created_at)>300000||!!m.reply_to||!!m.forwarded_from;
+  const nm=p.display_name||p.username||'';
+  return `<div class="b ${first?'first':''} ${m.deleted?'del':''}" data-id="${m.id}">${first?av(nm,p.avatar_url):'<div class="sp"></div>'}<div class="mc">
+  ${first?`<div class="hd"><span class="who" ${mine?'style="color:#c9cdfb"':''}>${esc(nm)}</span><span class="tm">${m.pinned?'📌 ':''}${tm(m.created_at)}${m.edited_at?' (معدّلة)':''}${mine&&cur.chat_type==='dm'&&cur.other_read_at&&new Date(cur.other_read_at)>=new Date(m.created_at)?' ✓✓':''}</span></div>`:''}
   ${m.forwarded_from?`<div class="sub">↪ محوّلة من ${esc(m.forwarded_from)}</div>`:''}${rp?`<div class="rp">${esc((rp.deleted?'محذوفة':rp.body||rp.kind).slice(0,60))}</div>`:''}
-  ${body}<span class="tm">${m.pinned?'📌 ':''}${m.edited_at?'معدّلة ':''}${tm(m.created_at)}${mine&&cur.chat_type==='dm'&&cur.other_read_at&&new Date(cur.other_read_at)>=new Date(m.created_at)?' ✓✓':''}</span>
-  ${Object.keys(rs).length?`<div class="rx">${Object.entries(rs).map(([e,u])=>`<span class="${u.includes(me.id)?'mine':''}" data-e="${e}">${e} ${u.length}</span>`).join('')}</div>`:''}</div>`}
+  <div class="tx2">${body}</div>
+  ${Object.keys(rs).length?`<div class="rx">${Object.entries(rs).map(([e,u])=>`<span class="${u.includes(me.id)?'mine':''}" data-e="${e}">${e} ${u.length}</span>`).join('')}</div>`:''}</div></div>`}
 function drawMsgs(stick=true){const el=$('#ms');if(!el)return;const f=msgs_filter?msgs.filter(m=>(m.body||'').toLowerCase().includes(msgs_filter)):msgs;
-  const near=el.scrollHeight-el.scrollTop-el.clientHeight<200;el.innerHTML=f.map(msgHTML).join('')||'<div class="empty">ابدأ المحادثة 👋</div>';
+  const near=el.scrollHeight-el.scrollTop-el.clientHeight<200;el.innerHTML=f.map((m,i)=>msgHTML(m,f[i-1])).join('')||'<div class="empty">ابدأ المحادثة 👋</div>';
   el.querySelectorAll('.b').forEach(b=>{const id=b.dataset.id;let t;b.oncontextmenu=e=>{e.preventDefault();menu(id,e.clientX,e.clientY)};
     b.ontouchstart=e=>{t=setTimeout(()=>{const x=e.touches[0];menu(id,x.clientX,x.clientY)},450)};b.ontouchend=b.ontouchmove=()=>clearTimeout(t);b.ondblclick=()=>menu(id,b.getBoundingClientRect().left,b.getBoundingClientRect().top);
     b.querySelectorAll('.rx span').forEach(s=>s.onclick=ev=>{ev.stopPropagation();toggleR(id,s.dataset.e)})});
@@ -134,7 +137,7 @@ function subscribe(){initRT();ch=SB.channel('rt').on('postgres_changes',{event:'
     drawMsgs(false)})
   .on('postgres_changes',{event:'*',schema:'public',table:'chat_members'},()=>{loadChats();loadServers()}).on('postgres_changes',{event:'*',schema:'public',table:'server_members'},()=>loadServers()).on('postgres_changes',{event:'*',schema:'public',table:'member_roles'},()=>loadServers()).on('postgres_changes',{event:'*',schema:'public',table:'roles'},()=>loadServers()).subscribe()}
 function sheet(html,on){const d=document.createElement('div');d.className='modal';d.innerHTML=`<div class="sheet">${html}</div>`;d.onclick=e=>{if(e.target===d)d.remove()};document.body.appendChild(d);on&&on(d,$('.sheet',d));return d}
-function newSheet(){sheet(`<h3>جديد</h3><div class="tabs"><button class="on" data-t="dm">رسالة</button><button data-t="group">جروب</button><button data-t="channel">قناة</button><button data-t="join">انضمام</button><button data-t="server">سيرفر</button></div><div id="nb"></div>`,(d,s)=>{
+function newSheet(first){sheet(`<h3>جديد</h3><div class="tabs"><button class="on" data-t="dm">رسالة</button><button data-t="group">جروب</button><button data-t="channel">قناة</button><button data-t="join">انضمام</button><button data-t="server">سيرفر</button></div><div id="nb"></div>`,(d,s)=>{
   const tabs=s.querySelectorAll('.tabs button');const show=t=>{tabs.forEach(b=>b.classList.toggle('on',b.dataset.t===t));const nb=$('#nb',s);
     if(t==='dm'){nb.innerHTML=`<input id="u" placeholder="اسم المستخدم" autocapitalize="none"><div id="res"></div>`;$('#u',s).oninput=async e=>{const v=e.target.value.trim().toLowerCase().replace(/^@/,'');if(v.length<2){$('#res',s).innerHTML='';return}
       const {data}=await SB.from('profiles').select('*').ilike('username',v+'%').neq('id',me.id).limit(8);$('#res',s).innerHTML=(data||[]).map(p=>`<div class="row" data-id="${p.id}">${av(p.display_name,p.avatar_url)}<div class="col"><div class="nm">${esc(p.display_name)}</div><div class="sub">@${esc(p.username)}</div></div></div>`).join('')||'<div class="sub">مفيش نتيجة</div>';
@@ -149,7 +152,7 @@ function newSheet(){sheet(`<h3>جديد</h3><div class="tabs"><button class="on"
     else{nb.innerHTML=`<input id="ti" placeholder="الاسم"><input id="ds" placeholder="وصف (اختياري)" style="margin-top:8px"><input id="hd" placeholder="هاندل عام للبحث (اختياري، إنجليزي)" autocapitalize="none" style="margin-top:8px"><button class="btn" id="mk" style="margin-top:8px">إنشاء</button>`;
       $('#mk',s).onclick=async()=>{const title=$('#ti',s).value.trim();if(!title)return toast('اكتب اسم');const h=$('#hd',s).value.trim().toLowerCase().replace(/^@/,'')||null;
         const {data:id,error}=await SB.rpc('create_chat',{p_type:t,p_title:title,p_handle:h,p_desc:$('#ds',s).value.trim()});if(error)return toast(errAr(error));d.remove();await loadChats();openChat(id)}}};
-  tabs.forEach(b=>b.onclick=()=>show(b.dataset.t));show('dm')})}
+  tabs.forEach(b=>b.onclick=()=>show(b.dataset.t));show(first||'dm')})}
 async function infoSheet(){if(!cur)return;const c=cur;let mem=[];
   if(c.chat_type!=='dm'){const {data}=await SB.from('chat_members').select('user_id,role').eq('chat_id',c.chat_id);mem=data||[];await need(mem.map(x=>x.user_id))}
   const {data:ci}=await SB.from('chats').select('invite_code,description').eq('id',c.chat_id).single();const adm=['owner','admin'].includes(c.my_role);
@@ -185,14 +188,16 @@ async function loadServers(){const {data:S}=await SB.from('servers').select('*')
 function myPerm(sid,p){const sv=srvs.find(x=>x.id===sid);if(!sv)return false;if(sv.owner_id===me.id)return true;
   const my=[...roles.filter(r=>r.server_id===sid&&r.is_default),...roles.filter(r=>mroles.some(m=>m.user_id===me.id&&m.role_id===r.id))];return my.some(r=>r.perms.includes('admin')||r.perms.includes(p))}
 function canPostText(cid){const c=sch.find(x=>x.id===cid);if(!c)return false;return myPerm(c.server_id,'send')&&(c.post_perm==='everyone'||myPerm(c.server_id,'manage_messages'))}
-function drawSrv(){const b=$('#sv');if(!b)return;const chip=(id,t)=>`<button data-s="${id}" style="flex:none;min-width:42px;height:42px;padding:0 12px;border-radius:14px;background:${(srv||'')===id?'linear-gradient(135deg,#5b6cff,#8b5cf6)':'#1f2440'};font-weight:700">${esc(t)}</button>`;
-  b.innerHTML=chip('','💬')+srvs.map(x=>chip(x.id,x.name.charAt(0).toUpperCase()+(x.name.length>1?x.name.charAt(1):''))).join('');
-  b.querySelectorAll('button').forEach(x=>x.onclick=()=>{srv=x.dataset.s||null;drawList()})}
+function drawSrv(){const b=$('#rail');if(!b)return;const ini=n=>{const a=[...n.trim()];return a.slice(0,2).join('').toUpperCase()};
+  const w=(id,inner,cls='')=>`<div class="w ${(srv||'')===id&&id!=='+'?'on':''}"><button class="si ${cls} ${(srv||'')===id&&id!=='+'?'on':''}" data-s="${id}" title="">${inner}</button></div>`;
+  b.innerHTML=w('','💬')+'<div class="sep"></div>'+srvs.map(x=>w(x.id,esc(ini(x.name)))).join('')+`<div class="w"><button class="si add" id="addsv">＋</button></div><div style="flex:1"></div><div class="w"><button class="si" id="meb" style="background:none">${me.p.avatar_url?`<img src="${esc(me.p.avatar_url)}" style="width:100%;height:100%;object-fit:cover">`:esc((me.p.display_name||'?').charAt(0).toUpperCase())}</button></div>`;
+  b.querySelectorAll('button[data-s]').forEach(x=>x.onclick=()=>{srv=x.dataset.s||null;drawList()});$('#addsv').onclick=()=>newSheet('server');$('#meb').onclick=meSheet;
+  const t=$('#sht');if(t)t.textContent=srv?(srvs.find(x=>x.id===srv)?.name||''):'الرسائل المباشرة'}
 function drawChannels(l){const sv=srvs.find(x=>x.id===srv);if(!sv){srv=null;return drawList()}
   const list=sch.filter(c=>c.server_id===srv&&(!q||c.title.includes(q)));const cats=[...new Set(list.map(c=>c.category))];
-  l.innerHTML=`<div class="row" id="sh"><div class="col"><div class="nm"><span>${esc(sv.name)}</span><span>⚙</span></div><div class="sub">${smem.filter(m=>m.server_id===srv).length} عضو</div></div></div>`+
-  cats.map(cat=>`<div class="sub" style="padding:10px 14px 2px">${esc(cat||'قنوات')}</div>`+list.filter(c=>c.category===cat).map(c=>{const ci=chats.find(x=>x.chat_id===c.id)||{};
-   return `<div class="row ${cur&&cur.chat_id===c.id?'on':''}" data-id="${c.id}" style="padding:8px 14px"><div class="col"><div class="nm"><span>${c.is_private?'🔒':'#'} ${esc(c.title)}${c.post_perm==='admin'?' 📢':''}</span>${ci.unread>0&&!ci.muted?`<span class="bd">${ci.unread}</span>`:''}</div></div></div>`}).join('')).join('');
+  l.innerHTML=`<div class="row" id="sh" style="color:var(--t)"><div class="col"><div class="nm"><span>⚙ إعدادات السيرفر</span></div><div class="sub">${smem.filter(m=>m.server_id===srv).length} عضو</div></div></div>`+
+  cats.map(cat=>`<div class="cat">${esc(cat||'قنوات')}</div>`+list.filter(c=>c.category===cat).map(c=>{const ci=chats.find(x=>x.chat_id===c.id)||{};
+   return `<div class="row ${cur&&cur.chat_id===c.id?'on':''}" data-id="${c.id}"><div class="col"><div class="nm"><span>${c.is_private?'🔒':'#'} ${esc(c.title)}${c.post_perm==='admin'?' 📢':''}</span>${ci.unread>0&&!ci.muted?`<span class="bd">${ci.unread}</span>`:''}</div></div></div>`}).join('')).join('');
   $('#sh').onclick=()=>srvSheet(srv);l.querySelectorAll('.row[data-id]').forEach(r=>r.onclick=()=>openChat(r.dataset.id))}
 function srvSheet(sid){if(!sid)return;const sv=srvs.find(x=>x.id===sid);if(!sv)return;const own=sv.owner_id===me.id;const P=p=>myPerm(sid,p);
   const rl=roles.filter(r=>r.server_id===sid),ms=smem.filter(m=>m.server_id===sid);
